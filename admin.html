@@ -11,39 +11,38 @@
   <link rel="stylesheet" href="./style.css" />
   <style>
     body { padding-bottom: 40px; }
-    .admin-tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 14px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 14px;
-      box-shadow: var(--shadow-sm);
-    }
+    .admin-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; box-shadow: var(--shadow-sm); }
     .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; }
     .kpi-val { font-size: 1.15rem; font-weight: 800; margin-top: 6px; color: var(--blue); }
     .kpi-card.gold .kpi-val { color: var(--gold); }
     .kpi-card.green .kpi-val { color: var(--success); }
     .kpi-card.red .kpi-val { color: var(--danger); }
-    .two-col {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px;
-    }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
   </style>
 </head>
 <body>
+
+  <!-- شاشة قفل لوحة التحكم -->
+  <div id="adminLoginGate" class="modal-backdrop open" style="z-index: 1000; background: var(--bg-page);">
+    <div class="modal-box" style="max-width: 400px;">
+      <div style="text-align:center; margin-bottom:14px;">
+        <img src="./logo.jpg" alt="شببلك" style="width:60px; height:60px; border-radius:50%; border:2px solid var(--gold);" />
+        <h3 style="margin-top:8px;">دخول لوحة تحكم شببلك</h3>
+        <p style="font-size:0.8rem; color:var(--text-muted);">مخصص للإدارة والفنيين المصرح لهم في جدول Users</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">إيميل Google المسجل بالجدول</label>
+        <input type="email" id="loginEmail" class="form-control" placeholder="admin@gmail.com" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">كلمة المرور / رمز PIN</label>
+        <input type="password" id="loginPass" class="form-control" placeholder="••••••" />
+      </div>
+      <button class="btn btn-gold" style="width:100%;" id="loginBtn" onclick="doAdminLogin()">دخول</button>
+    </div>
+  </div>
 
   <!-- الهيدر العلوي -->
   <header class="app-header">
@@ -51,18 +50,18 @@
       <img src="./logo.jpg" alt="شببلك" class="brand-logo" />
       <div class="brand-text">
         <h1>لوحة تحكم شببلك</h1>
-        <span>ADMIN & ACCOUNTING</span>
+        <span id="adminRoleLabel">ADMIN & ACCOUNTING</span>
       </div>
     </a>
     <div class="header-actions">
       <button class="icon-btn" id="themeToggleBtn" title="تبديل الوضع">🌙</button>
+      <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.25); padding:6px 10px; font-size:0.78rem;" onclick="doAdminLogout()">خروج</button>
       <a href="./index.html" class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.25); padding:6px 12px; font-size:0.8rem;">المتجر</a>
     </div>
   </header>
 
   <main class="container">
 
-    <!-- شريط التبويبات -->
     <div class="admin-tabs">
       <button class="btn btn-blue" data-atab="accounting" onclick="switchAdminTab('accounting')">📊 المحاسبة</button>
       <button class="btn btn-outline" data-atab="orders" onclick="switchAdminTab('orders')">📦 الطلبات وشام كاش</button>
@@ -71,7 +70,7 @@
       <button class="btn btn-outline" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ سعر الصرف</button>
     </div>
 
-    <!-- 1. قسم المحاسبة والإحصائيات -->
+    <!-- 1. المحاسبة -->
     <section id="atab-accounting" class="admin-section">
       <div class="card" style="margin-bottom: 14px;">
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
@@ -90,30 +89,12 @@
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-title">إجمالي المبيعات (ل.س)</div>
-          <div class="kpi-val" id="kpiSales">0</div>
-        </div>
-        <div class="kpi-card green">
-          <div class="kpi-title">صافي ربح المبيعات (ل.س)</div>
-          <div class="kpi-val" id="kpiSalesProfit">0</div>
-        </div>
-        <div class="kpi-card gold">
-          <div class="kpi-title">إيرادات الصيانة (ل.س)</div>
-          <div class="kpi-val" id="kpiRepairRev">0</div>
-        </div>
-        <div class="kpi-card red">
-          <div class="kpi-title">المصاريف (ل.س)</div>
-          <div class="kpi-val" id="kpiExpenses">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-title">المشتريات / البضاعة</div>
-          <div class="kpi-val" id="kpiPurchases">0</div>
-        </div>
-        <div class="kpi-card red">
-          <div class="kpi-title">ديون علينا / لنا</div>
-          <div class="kpi-val" id="kpiDebts" style="font-size:0.95rem;">—</div>
-        </div>
+        <div class="kpi-card"><div class="kpi-title">إجمالي المبيعات (ل.س)</div><div class="kpi-val" id="kpiSales">0</div></div>
+        <div class="kpi-card green"><div class="kpi-title">صافي ربح المبيعات (ل.س)</div><div class="kpi-val" id="kpiSalesProfit">0</div></div>
+        <div class="kpi-card gold"><div class="kpi-title">إيرادات الصيانة (ل.س)</div><div class="kpi-val" id="kpiRepairRev">0</div></div>
+        <div class="kpi-card red"><div class="kpi-title">المصاريف (ل.س)</div><div class="kpi-val" id="kpiExpenses">0</div></div>
+        <div class="kpi-card"><div class="kpi-title">المشتريات / البضاعة</div><div class="kpi-val" id="kpiPurchases">0</div></div>
+        <div class="kpi-card red"><div class="kpi-title">ديون علينا / لنا</div><div class="kpi-val" id="kpiDebts" style="font-size:0.95rem;">—</div></div>
       </div>
 
       <div class="card">
@@ -121,15 +102,7 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr>
-                <th>رقم الطلب</th>
-                <th>التاريخ</th>
-                <th>الزبون</th>
-                <th>المصدر</th>
-                <th>الإجمالي (ل.س)</th>
-                <th>سعر الصرف وقت البيع</th>
-                <th>الحالة</th>
-              </tr>
+              <tr><th>رقم الطلب</th><th>التاريخ</th><th>الزبون</th><th>المصدر</th><th>الإجمالي (ل.س)</th><th>سعر الصرف وقت البيع</th><th>الحالة</th></tr>
             </thead>
             <tbody id="accOrdersBody"></tbody>
           </table>
@@ -137,23 +110,14 @@
       </div>
     </section>
 
-    <!-- 2. قسم الطلبات وشام كاش -->
+    <!-- 2. الطلبات وشام كاش -->
     <section id="atab-orders" class="admin-section hidden">
       <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:10px;">الطلبات الواردة (الموقع + المحل)</h3>
+        <h3 style="font-size:1rem; margin-bottom:10px;">الطلبات الواردة (تأكيد / تسليم / رفض وإرجاع المخزون)</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr>
-                <th>رقم الطلب</th>
-                <th>الزبون / واتساب</th>
-                <th>الدفع</th>
-                <th>رقم شام كاش</th>
-                <th>الإيصال</th>
-                <th>الإجمالي (ل.س)</th>
-                <th>الحالة</th>
-                <th>تواصل</th>
-              </tr>
+              <tr><th>رقم الطلب</th><th>الزبون / واتساب</th><th>الدفع</th><th>رقم شام كاش</th><th>الإيصال</th><th>الإجمالي (ل.س)</th><th>الحالة / إجراء</th><th>تواصل</th></tr>
             </thead>
             <tbody id="adminOrdersBody"></tbody>
           </table>
@@ -161,23 +125,18 @@
       </div>
     </section>
 
-    <!-- 3. قسم المنتجات والمخزون (مع ضغط WebP) -->
+    <!-- 3. المنتجات والمخزون -->
     <section id="atab-products" class="admin-section hidden">
       <div class="card" style="margin-bottom: 14px;">
-        <h3 style="font-size:1rem; margin-bottom:12px;">إضافة منتج جديد (مع ضغط تلقائي للصورة WebP)</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <h3 style="font-size:1rem; margin:0;" id="productFormTitle">إضافة منتج جديد (مع ضغط تلقائي للصورة WebP)</h3>
+          <button type="button" class="btn btn-outline" style="padding:6px 10px; font-size:0.78rem;" onclick="promptAddCategory()">+ إضافة تصنيف جديد</button>
+        </div>
+
         <div class="two-col">
-          <div class="form-group">
-            <label class="form-label">اسم الموديل / المنتج</label>
-            <input type="text" id="pName" class="form-control" placeholder="مثال: Redmi Note 13 أو شاحن 67W" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">الماركة</label>
-            <input type="text" id="pBrand" class="form-control" placeholder="Xiaomi / Apple / Dell / Anker" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">التصنيف</label>
-            <select id="pCategory" class="form-control"></select>
-          </div>
+          <div class="form-group"><label class="form-label">اسم الموديل / المنتج</label><input type="text" id="pName" class="form-control" placeholder="مثال: Redmi Note 13 أو شاحن 67W" /></div>
+          <div class="form-group"><label class="form-label">الماركة</label><input type="text" id="pBrand" class="form-control" placeholder="Xiaomi / Apple / Dell / Anker" /></div>
+          <div class="form-group"><label class="form-label">التصنيف</label><select id="pCategory" class="form-control"></select></div>
           <div class="form-group">
             <label class="form-label">الحالة</label>
             <select id="pCondition" class="form-control">
@@ -186,37 +145,22 @@
               <option value="مستعمل جيد">مستعمل جيد</option>
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">سعر التكلفة ($)</label>
-            <input type="number" id="pCostUSD" class="form-control" step="0.01" value="0" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">سعر البيع ($)</label>
-            <input type="number" id="pSaleUSD" class="form-control" step="0.01" value="0" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">الكمية بالمخزون</label>
-            <input type="number" id="pQty" class="form-control" value="1" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">سعر العرض ($) - اختياري</label>
-            <input type="number" id="pOfferUSD" class="form-control" step="0.01" placeholder="اتركه فارغاً إن لم يكن عرضاً" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">نسبة البطارية / ملاحظات شكلية</label>
-            <input type="text" id="pBattery" class="form-control" placeholder="مثال: بطارية 92% - نظافة كاملة" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">صورة المنتج (تُضغط وتتحول WebP تلقائياً)</label>
-            <input type="file" id="pImageFile" class="form-control" accept="image/*" />
-          </div>
+          <div class="form-group"><label class="form-label">سعر التكلفة ($)</label><input type="number" id="pCostUSD" class="form-control" step="0.01" value="0" /></div>
+          <div class="form-group"><label class="form-label">سعر البيع ($)</label><input type="number" id="pSaleUSD" class="form-control" step="0.01" value="0" /></div>
+          <div class="form-group"><label class="form-label">الكمية بالمخزون</label><input type="number" id="pQty" class="form-control" value="1" /></div>
+          <div class="form-group"><label class="form-label">سعر العرض ($) - اختياري</label><input type="number" id="pOfferUSD" class="form-control" step="0.01" placeholder="اتركه فارغاً إن لم يكن عرضاً" /></div>
+          <div class="form-group"><label class="form-label">نسبة البطارية / ملاحظات شكلية</label><input type="text" id="pBattery" class="form-control" placeholder="مثال: بطارية 92%" /></div>
+          <div class="form-group"><label class="form-label">صورة المنتج (تُضغط وتتحول WebP تلقائياً)</label><input type="file" id="pImageFile" class="form-control" accept="image/*" /></div>
         </div>
         <div class="form-group">
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
             <input type="checkbox" id="pIsOffer" /> عرض هذا المنتج في قسم العروض والمستعمل
           </label>
         </div>
-        <button class="btn btn-gold" id="addProductBtn" onclick="submitNewProduct()">حفظ المنتج ورفع الصورة</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-gold" id="addProductBtn" onclick="submitProductForm()">حفظ المنتج ورفع الصورة</button>
+          <button class="btn btn-outline hidden" id="cancelEditBtn" onclick="cancelEditProduct()">إلغاء التعديل</button>
+        </div>
       </div>
 
       <div class="card">
@@ -224,14 +168,7 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr>
-                <th>المنتج</th>
-                <th>الماركة</th>
-                <th>الحالة</th>
-                <th>السعر ($)</th>
-                <th>الكمية</th>
-                <th>ضمن العروض</th>
-              </tr>
+              <tr><th>المنتج</th><th>الماركة</th><th>الحالة</th><th>السعر ($)</th><th>الكمية</th><th>ضمن العروض</th><th>إجراءات</th></tr>
             </thead>
             <tbody id="adminProductsBody"></tbody>
           </table>
@@ -239,42 +176,24 @@
       </div>
     </section>
 
-    <!-- 4. قسم الصيانة والإشعارات -->
+    <!-- 4. الصيانة -->
     <section id="atab-repair" class="admin-section hidden">
       <div class="card" style="margin-bottom: 14px;">
         <h3 style="font-size:1rem; margin-bottom:12px;">استلام جهاز جديد للصيانة</h3>
         <div class="two-col">
           <div class="form-group">
-            <label class="form-label">رقم هاتف الزبون (للبحث والربط تلقائياً)</label>
+            <label class="form-label">رقم هاتف الزبون</label>
             <div style="display:flex; gap:6px;">
               <input type="tel" id="rPhone" class="form-control" placeholder="09xxxxxxxx" />
               <button class="btn btn-outline" onclick="lookupCustomerForRepair()">بحث</button>
             </div>
             <small id="rCustomerMatch" style="color:var(--success); font-weight:700;"></small>
           </div>
-          <div class="form-group">
-            <label class="form-label">اسم الزبون</label>
-            <input type="text" id="rCustomerName" class="form-control" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">نوع الجهاز</label>
-            <select id="rDeviceType" class="form-control">
-              <option value="موبايل">موبايل</option>
-              <option value="لابتوب">لابتوب</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">الموديل</label>
-            <input type="text" id="rModel" class="form-control" placeholder="مثال: iPhone 13 أو Dell Latitude" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">العطل المبلغ عنه</label>
-            <input type="text" id="rIssue" class="form-control" placeholder="شاشة / بطارية / صيانة بورد" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">حالة الاستلام والمرفقات</label>
-            <input type="text" id="rCondition" class="form-control" placeholder="بدون شاحن، خدوش خفيفة..." />
-          </div>
+          <div class="form-group"><label class="form-label">اسم الزبون</label><input type="text" id="rCustomerName" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">نوع الجهاز</label><select id="rDeviceType" class="form-control"><option value="موبايل">موبايل</option><option value="لابتوب">لابتوب</option></select></div>
+          <div class="form-group"><label class="form-label">الموديل</label><input type="text" id="rModel" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">العطل المبلغ عنه</label><input type="text" id="rIssue" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">حالة الاستلام والمرفقات</label><input type="text" id="rCondition" class="form-control" /></div>
         </div>
         <button class="btn btn-blue" onclick="submitNewRepair()">تسجيل استلام الصيانة وتوليد كود</button>
       </div>
@@ -284,15 +203,7 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr>
-                <th>الكود</th>
-                <th>الزبون</th>
-                <th>الجهاز</th>
-                <th>العطل</th>
-                <th>الكلفة ($)</th>
-                <th>الحالة / تحديث</th>
-                <th>إشعار واتساب</th>
-              </tr>
+              <tr><th>الكود</th><th>الزبون</th><th>الجهاز</th><th>العطل</th><th>الكلفة ($)</th><th>الحالة / تحديث</th><th>إشعار واتساب</th></tr>
             </thead>
             <tbody id="adminRepairsBody"></tbody>
           </table>
@@ -300,17 +211,12 @@
       </div>
     </section>
 
-    <!-- 5. قسم الإعدادات وسعر الصرف -->
+    <!-- 5. الإعدادات وسعر الصرف -->
     <section id="atab-settings" class="admin-section hidden">
       <div class="card" style="max-width:460px;">
         <h3 style="font-size:1rem; margin-bottom:10px;">تحديث سعر الصرف الحالي</h3>
-        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">
-          عند تغيير سعر الصرف تتحدث أسعار المتجر بالليرة تلقائياً، وتبقى الفواتير السابقة ثابتة بسعر صرفها لحظة البيع.
-        </p>
-        <div class="form-group">
-          <label class="form-label">سعر الصرف (1 دولار = ؟ ليرة سورية)</label>
-          <input type="number" id="sExchangeRate" class="form-control" />
-        </div>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">تبقى الفواتير السابقة ثابتة بسعر صرفها لحظة البيع.</p>
+        <div class="form-group"><label class="form-label">سعر الصرف (1 دولار = ؟ ليرة سورية)</label><input type="number" id="sExchangeRate" class="form-control" /></div>
         <button class="btn btn-gold" onclick="saveExchangeRate()">حفظ سعر الصرف</button>
       </div>
     </section>
