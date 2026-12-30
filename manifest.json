@@ -1,0 +1,23 @@
+{
+  "name": "متجر ومحل شببلك | SHABABLIK",
+  "short_name": "شببلك",
+  "description": "موبايلات، لابتوبات جديدة ومستعملة، إكسسوارات وصيانة",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0B0D10",
+  "theme_color": "#0B0D10",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "./logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "./logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
