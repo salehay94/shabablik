@@ -57,7 +57,8 @@
         <button class="btn btn-blue" onclick="filterAndShowCategory('ALL')">الكل</button>
         <button class="btn btn-outline" onclick="filterAndShowCategory('موبايل')">موبايلات</button>
         <button class="btn btn-outline" onclick="filterAndShowCategory('لابتوب')">لابتوبات</button>
-        <button class="btn btn-outline" onclick="filterAndShowCategory('إكسسوار')">إكسسوارات</button>
+        <button class="btn btn-outline" onclick="filterAndShowCategory('شاحن')">شواحن وكابلات</button>
+        <button class="btn btn-outline" onclick="filterAndShowCategory('سماعات')">سماعات</button>
         <button class="btn btn-outline" onclick="switchTab('offers')">العروض</button>
       </div>
 
@@ -173,7 +174,10 @@
       </div>
       <div class="form-group">
         <label class="form-label">العنوان الافتراضي</label>
-        <input type="text" id="authAddress" class="form-control" placeholder="حلب - المنطقة - الشارع" />
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="authAddress" class="form-control" placeholder="حلب - المنطقة - الشارع" />
+          <button type="button" class="btn btn-outline" style="white-space:nowrap; padding:8px 10px;" onclick="fillLocationFromGPS('authAddress')">📍 موقعي</button>
+        </div>
       </div>
       <div style="display:flex; gap:8px;">
         <button class="btn btn-gold" style="flex:1;" onclick="saveCustomerAuth()">حفظ ودخول</button>
@@ -195,7 +199,10 @@
       </div>
       <div class="form-group">
         <label class="form-label">العنوان التفصيلي</label>
-        <input type="text" id="coAddress" class="form-control" placeholder="الحي، الشارع، نقطة علام" />
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="coAddress" class="form-control" placeholder="الحي، الشارع، نقطة علام" />
+          <button type="button" class="btn btn-outline" style="white-space:nowrap; padding:8px 10px;" onclick="fillLocationFromGPS('coAddress')">📍 موقعي</button>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">طريقة الدفع</label>
@@ -205,13 +212,14 @@
         </select>
       </div>
 
-      <div id="shamCashBox" class="card hidden" style="margin-bottom: 12px; background: var(--bg-input);">
+      <div id="shamCashBox" class="card hidden" style="margin-bottom: 12px; background: var(--bg-input); text-align:center;">
         <p style="font-size: 0.82rem; margin-bottom: 6px;">حساب شام كاش للتحويل: <strong id="shamCashAccountText">—</strong></p>
-        <div class="form-group">
+        <img id="shamCashQrImg" src="" alt="QR شام كاش" class="hidden" style="max-width:180px; width:100%; border-radius:10px; border:1px solid var(--border-color); margin:8px auto; display:block;" />
+        <div class="form-group" style="text-align:right;">
           <label class="form-label">رقم عملية التحويل</label>
           <input type="text" id="coShamRef" class="form-control" placeholder="أدخل رقم العملية" />
         </div>
-        <div class="form-group">
+        <div class="form-group" style="text-align:right;">
           <label class="form-label">صورة إيصال التحويل (تُضغط تلقائياً)</label>
           <input type="file" id="coReceiptFile" class="form-control" accept="image/*" />
         </div>
