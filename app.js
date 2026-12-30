@@ -3,7 +3,7 @@
  */
 
 const state = {
-  settings: { exchangeRate: 1, shamCashAccount: '', whatsapp: '', aleppoDeliveryFee: 0 },
+  settings: { exchangeRate: 1, shamCashAccount: '', shamCashQrUrl: '', whatsapp: '', aleppoDeliveryFee: 0 },
   categories: [],
   products: [],
   variants: [],
@@ -77,10 +77,14 @@ async function fetchStoreData() {
     state.products = data.products || [];
     state.variants = data.variants || [];
 
-    // تعبئة معلومات المحل و"من نحن" إن وُجدت
     if (data.settings) {
       if (data.settings.shamCashAccount) {
         document.getElementById('shamCashAccountText').textContent = data.settings.shamCashAccount;
+      }
+      if (data.settings.shamCashQrUrl) {
+        const qrImg = document.getElementById('shamCashQrImg');
+        qrImg.src = data.settings.shamCashQrUrl;
+        qrImg.classList.remove('hidden');
       }
       if (data.settings['عنوان المحل']) {
         document.getElementById('storeAddressText').textContent = data.settings['عنوان المحل'];
@@ -461,6 +465,26 @@ async function loadCustomerHistory() {
       ? data.repairs.map(r => `<div style="padding:8px 0; border-bottom:1px solid var(--border-color);"><strong>${r['كود المتابعة']}</strong> (${r['الموديل']}) — ${r['حالة الصيانة الحالية']}</div>`).join('')
       : 'لا توجد أجهزة صيانة مسجلة حالياً.';
   } catch (e) {}
+}
+
+// ================= تحديد الموقع GPS =================
+function fillLocationFromGPS(inputId) {
+  if (!navigator.geolocation) {
+    showToast('متصفحك لا يدعم تحديد الموقع التلقائي');
+    return;
+  }
+  showToast('جاري تحديد موقعك...');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const el = document.getElementById(inputId);
+      if (el) el.value = `https://maps.google.com/?q=${lat},${lng}`;
+      showToast('تم التقاط موقعك بنجاح');
+    },
+    () => showToast('تعذر الوصول للموقع، يرجى السماح بالصلاحية أو الكتابة يدوياً'),
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
 }
 
 // ================= أدوات التنقل والنوافذ =================
