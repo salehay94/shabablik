@@ -5,7 +5,7 @@ window.STORE_CONFIG = {
   APP_NAME: 'شببلك | SHABABLIK',
   SHORT_NAME: 'شببلك',
   // رابط Google Apps Script Web App المحدّث
-  API_URL: 'https://script.google.com/macros/s/AKfycbwpARXpkEsu1WMmLEzBYkPOeaqJ3hGhqaDkM01ZZq_wgnnv2WT1CskPaihHueF--kn_jw/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzyVIbjVpV2bPXFueePGzDxdnap_GZLiQOyCp42qSbucDGdsgsvBWkPS_Ckt6p7m7dRXA/exec',
   LOGO_URL: './logo.jpg',
   IMAGE_COMPRESS: {
     maxWidth: 1000,
