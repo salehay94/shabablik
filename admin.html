@@ -67,7 +67,7 @@
       <button class="btn btn-outline" data-atab="orders" onclick="switchAdminTab('orders')">📦 الطلبات والتوصيل</button>
       <button class="btn btn-outline" data-atab="products" onclick="switchAdminTab('products')">📱 المنتجات والمخزون</button>
       <button class="btn btn-outline" data-atab="repair" onclick="switchAdminTab('repair')">🛠️ الصيانة والإشعارات</button>
-      <button class="btn btn-outline" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ سعر الصرف</button>
+      <button class="btn btn-outline" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ الإعدادات وسعر الصرف</button>
     </div>
 
     <!-- 1. المحاسبة -->
@@ -339,13 +339,37 @@
       </div>
     </section>
 
-    <!-- 5. الإعدادات وسعر الصرف -->
+    <!-- 5. الإعدادات وسعر الصرف والإعلانات -->
     <section id="atab-settings" class="admin-section hidden">
-      <div class="card" style="max-width:460px;">
-        <h3 style="font-size:1rem; margin-bottom:10px;">تحديث سعر الصرف الحالي</h3>
-        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">تبقى الفواتير السابقة ثابتة بسعر صرفها لحظة البيع.</p>
-        <div class="form-group"><label class="form-label">سعر الصرف (1 دولار = ؟ ليرة سورية)</label><input type="number" id="sExchangeRate" class="form-control" /></div>
-        <button class="btn btn-gold" onclick="saveExchangeRate()">حفظ سعر الصرف</button>
+      <div class="two-col" style="align-items:start;">
+        <div class="card">
+          <h3 style="font-size:1rem; margin-bottom:10px;">تحديث سعر الصرف الحالي</h3>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">تبقى الفواتير السابقة ثابتة بسعر صرفها لحظة البيع.</p>
+          <div class="form-group"><label class="form-label">سعر الصرف (1 دولار = ؟ ليرة سورية)</label><input type="number" id="sExchangeRate" class="form-control" /></div>
+          <button class="btn btn-gold" onclick="saveExchangeRate()">حفظ سعر الصرف</button>
+        </div>
+
+        <div class="card" style="border-right:4px solid var(--gold);">
+          <h3 style="font-size:1rem; margin-bottom:10px;">📢 إدارة الإعلانات (1 أو 2 جنب بعض)</h3>
+          <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">اترك الحقول فارغة لإخفاء الإعلان. إذا وضعت إعلانين يظهران جنب بعض بنفس الارتفاع الصغير.</p>
+          <div class="form-group">
+            <label class="form-label">نص الإعلان 1</label>
+            <input type="text" id="ad1Text" class="form-control" placeholder="مثال: العب لعبة فِطنة الآن!" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">رابط الإعلان 1</label>
+            <input type="url" id="ad1Url" class="form-control" placeholder="https://salehay94.github.io/fetna" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">نص الإعلان 2 (اختياري)</label>
+            <input type="text" id="ad2Text" class="form-control" placeholder="إعلان ثاني..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label">رابط الإعلان 2 (اختياري)</label>
+            <input type="url" id="ad2Url" class="form-control" placeholder="https://..." />
+          </div>
+          <button class="btn btn-blue" onclick="saveAdsSettings()">حفظ الإعلانات</button>
+        </div>
       </div>
     </section>
 
