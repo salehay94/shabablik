@@ -183,4 +183,64 @@
       </div>
       <div class="form-group">
         <label class="form-label">العنوان بالتفصيل أو رابط الموقع</label>
-        <div style="display:
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="coAddress" class="form-control" placeholder="المنطقة - الشارع - علامة مميزة" />
+          <button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="fillLocationFromGPS('coAddress')">📍 موقعي</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">طريقة الدفع</label>
+        <select id="coPayment" class="form-control" onchange="toggleShamCashFields()">
+          <option value="نقدي عند الاستلام">نقدي عند الاستلام</option>
+          <option value="شام كاش">شام كاش</option>
+        </select>
+      </div>
+
+      <div id="shamCashBox" class="hidden" style="background:var(--bg-input); padding:10px; border-radius:10px; margin-bottom:12px;">
+        <div style="font-size:0.84rem; margin-bottom:6px;">رقم حساب شام كاش: <strong id="shamCashAccountText">—</strong></div>
+        <img id="shamCashQrImg" class="hidden" alt="QR شام كاش" style="max-width:160px; border-radius:8px; margin-bottom:8px;" />
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">رقم عملية التحويل</label>
+          <input type="text" id="coShamRef" class="form-control" placeholder="أدخل رقم العملية" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">صورة إيصال التحويل</label>
+          <input type="file" id="coReceiptFile" class="form-control" accept="image/*" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">ملاحظات إضافية</label>
+        <input type="text" id="coNotes" class="form-control" placeholder="اختياري..." />
+      </div>
+
+      <p id="coSummaryLine" style="font-size:0.84rem; font-weight:700; color:var(--blue); margin-bottom:12px;"></p>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-gold" id="submitOrderBtn" style="flex:1;" onclick="submitOrder()">تأكيد الطلب</button>
+        <button class="btn btn-outline" onclick="closeModal('checkoutModal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة عن المتجر -->
+  <div id="aboutModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-bottom:8px;">عن متجر شببلك | SHABABLIK</h3>
+      <p id="aboutText" style="font-size:0.88rem; line-height:1.7; margin-bottom:10px;">متجر متخصص ببيع الموبايلات واللابتوبات والإكسسوارات وصيانة الأجهزة.</p>
+      <div style="font-size:0.86rem; margin-bottom:12px;">
+        <strong>العنوان:</strong> <span id="storeAddressText">حلب</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <a id="storeMapLink" href="#" target="_blank" rel="noopener" class="btn btn-blue hidden" style="flex:1; text-align:center;">الموقع على الخريطة</a>
+        <button class="btn btn-outline" onclick="closeModal('aboutModal')">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
