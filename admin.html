@@ -64,7 +64,7 @@
 
     <div class="admin-tabs">
       <button class="btn btn-blue" data-atab="accounting" onclick="switchAdminTab('accounting')">📊 المحاسبة</button>
-      <button class="btn btn-outline" data-atab="orders" onclick="switchAdminTab('orders')">📦 الطلبات وشام كاش</button>
+      <button class="btn btn-outline" data-atab="orders" onclick="switchAdminTab('orders')">📦 الطلبات والتوصيل</button>
       <button class="btn btn-outline" data-atab="products" onclick="switchAdminTab('products')">📱 المنتجات والمخزون</button>
       <button class="btn btn-outline" data-atab="repair" onclick="switchAdminTab('repair')">🛠️ الصيانة والإشعارات</button>
       <button class="btn btn-outline" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ سعر الصرف</button>
@@ -72,6 +72,37 @@
 
     <!-- 1. المحاسبة -->
     <section id="atab-accounting" class="admin-section">
+      <!-- صندوق تسجيل بيع مباشر من المحل -->
+      <div class="card" style="margin-bottom: 14px; border-right: 4px solid var(--gold);">
+        <h3 style="font-size:1rem; margin-bottom:10px;">⚡ تسجيل بيع مباشر (من المحل)</h3>
+        <div class="two-col">
+          <div class="form-group">
+            <label class="form-label">اختر المنتج من المخزون</label>
+            <select id="posVariantSelect" class="form-control" onchange="onPosVariantChange()"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الكمية المباعة</label>
+            <input type="number" id="posQty" class="form-control" min="1" value="1" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">سعر البيع للقطعة ($)</label>
+            <input type="number" id="posPriceUSD" class="form-control" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">اسم الزبون (اختياري)</label>
+            <input type="text" id="posCustomerName" class="form-control" placeholder="زبون مباشر" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">طريقة الدفع</label>
+            <select id="posPaymentMethod" class="form-control">
+              <option value="نقدي">نقدي</option>
+              <option value="شام كاش">شام كاش</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-gold" id="posSubmitBtn" onclick="submitDirectSale()">تسجيل البيع وخصم من المخزون</button>
+      </div>
+
       <div class="card" style="margin-bottom: 14px;">
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
           <div class="form-group" style="margin:0;">
@@ -110,14 +141,24 @@
       </div>
     </section>
 
-    <!-- 2. الطلبات وشام كاش -->
+    <!-- 2. الطلبات وشام كاش والتوصيل -->
     <section id="atab-orders" class="admin-section hidden">
       <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:10px;">الطلبات الواردة (تأكيد / تسليم / رفض وإرجاع المخزون)</h3>
+        <h3 style="font-size:1rem; margin-bottom:10px;">الطلبات الواردة (تحديد التوصيل / تأكيد / رفض وإرجاع المخزون)</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>رقم الطلب</th><th>الزبون / واتساب</th><th>الدفع</th><th>رقم شام كاش</th><th>الإيصال</th><th>الإجمالي (ل.س)</th><th>الحالة / إجراء</th><th>تواصل</th></tr>
+              <tr>
+                <th>رقم الطلب</th>
+                <th>الزبون / واتساب</th>
+                <th>الدفع</th>
+                <th>رقم شام كاش</th>
+                <th>الإيصال</th>
+                <th>التوصيل (ل.س)</th>
+                <th>الإجمالي (ل.س)</th>
+                <th>الحالة / إجراء</th>
+                <th>تواصل</th>
+              </tr>
             </thead>
             <tbody id="adminOrdersBody"></tbody>
           </table>
@@ -127,6 +168,34 @@
 
     <!-- 3. المنتجات والمخزون -->
     <section id="atab-products" class="admin-section hidden">
+      <!-- صندوق إضافة دفعة شراء جديدة (متوسط التكلفة) -->
+      <div class="card" style="margin-bottom: 14px; border-right: 4px solid var(--blue);">
+        <h3 style="font-size:1rem; margin-bottom:10px;">📥 إضافة دفعة / شراء كمية إضافية (متوسط التكلفة التلقائي)</h3>
+        <div class="two-col">
+          <div class="form-group">
+            <label class="form-label">اختر المنتج الموجود</label>
+            <select id="purVariantSelect" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الكمية المشتراة</label>
+            <input type="number" id="purQty" class="form-control" min="1" value="1" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">تكلفة القطعة الجديدة ($)</label>
+            <input type="number" id="purUnitCostUSD" class="form-control" step="0.01" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">سعر البيع الجديد ($) - اختياري</label>
+            <input type="number" id="purNewSaleUSD" class="form-control" step="0.01" placeholder="اتركه فارغاً إن لم يتغير" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">اسم المورد (اختياري)</label>
+            <input type="text" id="purSupplier" class="form-control" placeholder="مورد عام" />
+          </div>
+        </div>
+        <button class="btn btn-blue" id="purSubmitBtn" onclick="submitStockPurchase()">إضافة الدفعة وتحديث متوسط التكلفة</button>
+      </div>
+
       <div class="card" style="margin-bottom: 14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
           <h3 style="font-size:1rem; margin:0;" id="productFormTitle">إضافة منتج جديد (مع ضغط تلقائي للصورة WebP)</h3>
@@ -134,8 +203,8 @@
         </div>
 
         <div class="two-col">
-          <div class="form-group"><label class="form-label">اسم الموديل / المنتج</label><input type="text" id="pName" class="form-control" placeholder="مثال: Redmi Note 13 أو شاحن 67W" /></div>
-          <div class="form-group"><label class="form-label">الماركة</label><input type="text" id="pBrand" class="form-control" placeholder="Xiaomi / Apple / Dell / Anker" /></div>
+          <div class="form-group"><label class="form-label">اسم الموديل / المنتج</label><input type="text" id="pName" class="form-control" placeholder="مثال: Redmi Note 13 أو شاحن 45W" /></div>
+          <div class="form-group"><label class="form-label">الماركة</label><input type="text" id="pBrand" class="form-control" placeholder="Xiaomi / Apple / Dell / KG" /></div>
           <div class="form-group"><label class="form-label">التصنيف</label><select id="pCategory" class="form-control"></select></div>
           <div class="form-group">
             <label class="form-label">الحالة</label>
