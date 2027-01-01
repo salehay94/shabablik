@@ -1,349 +1,48 @@
-/**
- * منطق واجهة الزبون - متجر وتطبيق شببلك | SHABABLIK
- */
+// توليد بطاقة جهاز صيانة واحدة (تُستخدم للبحث ولقسم أجهزتي)
+function buildRepairCardHtml(t, isLoggedIn) {
+  const status = String(t['حالة الصيانة الحالية'] || '');
+  const code = String(t['كود المتابعة'] || '');
+  const steps = ['تم الاستلام - قيد الفحص', 'بانتظار موافقة الزبون على الكلفة', 'قيد الصيانة', 'جاهز للاستلام', 'تم التسليم'];
+  const curIdx = steps.findIndex(s => status.includes(s));
 
-const state = {
-  settings: { exchangeRate: 1, shamCashAccount: '', shamCashQrUrl: '', whatsapp: '', aleppoDeliveryFee: 0 },
-  categories: [],
-  products: [],
-  variants: [],
-  cart: [],
-  customer: null,
-  activeCategory: 'ALL'
-};
-
-const { API_URL, STORAGE_KEYS, IMAGE_COMPRESS } = window.STORE_CONFIG;
-
-document.addEventListener('DOMContentLoaded', () => {
-  initTheme();
-  loadLocalState();
-  bindEvents();
-  fetchStoreData();
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-});
-
-function initTheme() {
-  const saved = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
-  document.documentElement.setAttribute('data-theme', saved);
-  updateThemeIcon(saved);
-}
-
-function updateThemeIcon(theme) {
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
-}
-
-function toggleTheme() {
-  const current = document.documentElement.getAttribute('data-theme') || 'light';
-  const next = current === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem(STORAGE_KEYS.THEME, next);
-  updateThemeIcon(next);
-}
-
-function loadLocalState() {
-  try {
-    state.cart = JSON.parse(localStorage.getItem(STORAGE_KEYS.CART)) || [];
-    state.customer = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOMER)) || null;
-  } catch (e) {
-    state.cart = [];
-    state.customer = null;
-  }
-  updateCartBadge();
-  renderAccountProfile();
-}
-
-function bindEvents() {
-  document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
-  document.getElementById('aboutBtn').addEventListener('click', () => openModal('aboutModal'));
-
-  // إذا كان الزبون مسجلاً دخولاً -> ننقله لحسابه وإحصائياته بدل فتح نافذة تسجيل الدخول
-  document.getElementById('headerAuthBtn').addEventListener('click', () => {
-    if (state.customer) {
-      switchTab('account');
-      loadCustomerHistory();
-    } else {
-      openModal('authModal');
-    }
-  });
-
-  document.getElementById('homeSearchInput').addEventListener('input', (e) => {
-    renderProducts(e.target.value.trim(), 'homeProductsGrid', false);
-  });
-}
-
-function fixDriveImageUrl(url) {
-  if (!url) return './logo.jpg';
-  const match = String(url).match(/id=([a-zA-Z0-9_-]+)/);
-  if (match && match[1]) return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1000`;
-  return url;
-}
-
-async function fetchStoreData() {
-  try {
-    const res = await fetch(`${API_URL}?action=getStoreData`);
-    const data = await res.json();
-    if (!data.success) return;
-
-    state.settings = data.settings || state.settings;
-    state.categories = data.categories || [];
-    state.products = data.products || [];
-    state.variants = data.variants || [];
-
-    if (data.settings) {
-      if (data.settings.shamCashAccount) document.getElementById('shamCashAccountText').textContent = data.settings.shamCashAccount;
-      if (data.settings.shamCashQrUrl) {
-        const qrImg = document.getElementById('shamCashQrImg');
-        qrImg.src = fixDriveImageUrl(data.settings.shamCashQrUrl);
-        qrImg.classList.remove('hidden');
-      }
-      if (data.settings['عنوان المحل']) document.getElementById('storeAddressText').textContent = data.settings['عنوان المحل'];
-      if (data.settings['من نحن']) document.getElementById('aboutText').textContent = data.settings['من نحن'];
-      if (data.settings['رابط خريطة جوجل']) {
-        const mapBtn = document.getElementById('storeMapLink');
-        mapBtn.href = data.settings['رابط خريطة جوجل'];
-        mapBtn.classList.remove('hidden');
-      }
-    }
-
-    renderCategoriesChips();
-    renderProducts('', 'homeProductsGrid', false);
-    renderProducts('', 'catProductsGrid', false);
-    renderProducts('', 'offersProductsGrid', true);
-
-    if (state.customer && (state.customer.customerId || state.customer.phone)) {
-      loadCustomerHistory();
-    }
-  } catch (err) {
-    showToast('تعذر الاتصال بقاعدة البيانات حالياً');
-  }
-}
-
-function formatSYP(usd) {
-  const syp = Math.round(Number(usd || 0) * (Number(state.settings.exchangeRate) || 1));
-  return `${syp.toLocaleString('ar-SY')} ل.س`;
-}
-
-function getProductVariant(productId) {
-  return state.variants.find(v => String(v['رقم المنتج']) === String(productId)) || null;
-}
-
-function renderCategoriesChips() {
-  const wrap = document.getElementById('categoriesChips');
-  let html = `<button class="btn ${state.activeCategory === 'ALL' ? 'btn-blue' : 'btn-outline'}" onclick="selectCategory('ALL')">الكل</button>`;
-  state.categories.forEach(c => {
-    html += `<button class="btn ${state.activeCategory === c['رقم التصنيف'] ? 'btn-blue' : 'btn-outline'}" onclick="selectCategory('${c['رقم التصنيف']}')">${c['اسم التصنيف']}</button>`;
-  });
-  wrap.innerHTML = html;
-}
-
-function selectCategory(catId) {
-  state.activeCategory = catId;
-  renderCategoriesChips();
-  renderProducts('', 'catProductsGrid', false, catId);
-}
-
-function filterAndShowCategory(keyword) {
-  switchTab('categories');
-  renderProducts(keyword === 'ALL' ? '' : keyword, 'catProductsGrid', false);
-}
-
-function renderProducts(query, containerId, onlyOffers, catId = 'ALL') {
-  const grid = document.getElementById(containerId);
-  if (!grid) return;
-
-  const q = (query || '').toLowerCase();
-  const list = state.products.filter(p => {
-    const isOffer = String(p['قسم العرض / ضمن العروض؟']).trim() === 'نعم';
-    const isUsed = String(p['الحالة'] || '').includes('مستعمل');
-    if (onlyOffers && !isOffer && !isUsed) return false;
-    if (catId !== 'ALL' && String(p['رقم التصنيف']) !== String(catId)) return false;
-    if (q) {
-      const hay = `${p['اسم الموديل'] || ''} ${p['الماركة'] || ''} ${p['الوصف والمواصفات'] || ''}`.toLowerCase();
-      return hay.includes(q);
-    }
-    return true;
-  });
-
-  if (list.length === 0) {
-    grid.innerHTML = `<div class="card" style="grid-column:1/-1; text-align:center; color:var(--text-muted);">لا توجد منتجات مطابقة حالياً.</div>`;
-    return;
-  }
-
-  grid.innerHTML = list.map(p => {
-    const v = getProductVariant(p['رقم المنتج']);
-    const baseUSD = v ? Number(v['سعر البيع (دولار)']) : 0;
-    const offerUSD = Number(p['سعر العرض (دولار)']) || 0;
-    const finalUSD = offerUSD > 0 && offerUSD < baseUSD ? offerUSD : baseUSD;
-    const isUsed = String(p['الحالة'] || '').includes('مستعمل');
-    const imgUrl = fixDriveImageUrl(p['رابط الصورة']);
-
-    let badge = '';
-    if (offerUSD > 0 && offerUSD < baseUSD) badge = `<span class="badge badge-offer">عرض</span>`;
-    else if (isUsed) badge = `<span class="badge badge-used">مستعمل</span>`;
-    else badge = `<span class="badge badge-new">جديد</span>`;
-
-    return `
-      <div class="product-card">
-        <div class="product-img-box">
-          ${badge}
-          <img src="${imgUrl}" alt="${p['اسم الموديل']}" loading="lazy" onerror="this.src='./logo.jpg'" />
-        </div>
-        <div class="product-info">
-          <div class="product-title">${p['اسم الموديل'] || ''}</div>
-          <div style="font-size:0.75rem; color:var(--text-muted);">${p['الماركة'] || ''} ${p['نسبة البطارية / ملاحظات شكلية'] ? '• ' + p['نسبة البطارية / ملاحظات شكلية'] : ''}</div>
-          <div>
-            <span class="product-price">${formatSYP(finalUSD)}</span>
-            ${offerUSD > 0 && offerUSD < baseUSD ? `<span class="product-price-old">${formatSYP(baseUSD)}</span>` : ''}
+  let approvalHtml = '';
+  if (status.includes('بانتظار موافقة الزبون')) {
+    if (isLoggedIn) {
+      approvalHtml = `
+        <div style="margin-top:10px; padding:10px; border-radius:10px; background:var(--bg-input); border:1px solid var(--gold);">
+          <p style="font-size:0.84rem; font-weight:700; margin-bottom:8px;">الكلفة المقترحة: ${t['السعر النهائي للزبون'] || 0}$ — هل توافق على البدء بالصيانة؟</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-gold" style="flex:1;" onclick="respondRepairApproval('${code}', true)">✅ موافق، ابدأ الصيانة</button>
+            <button class="btn btn-outline" style="flex:1; color:var(--danger); border-color:var(--danger);" onclick="respondRepairApproval('${code}', false)">❌ غير موافق</button>
           </div>
-          <button class="btn btn-gold" style="margin-top:auto; padding:8px; font-size:0.82rem;" onclick="addToCart('${p['رقم المنتج']}', ${finalUSD})">إضافة للسلة</button>
-        </div>
+        </div>`;
+    } else {
+      approvalHtml = `
+        <div style="margin-top:10px; padding:10px; border-radius:10px; background:var(--bg-input); border:1px solid var(--blue);">
+          <p style="font-size:0.84rem; font-weight:700; margin-bottom:8px;">جهازك بانتظار موافقتك على الكلفة (${t['السعر النهائي للزبون'] || 0}$).</p>
+          <button class="btn btn-blue" style="width:100%;" onclick="openModal('authModal')">سجّل دخولك للموافقة أو الرفض</button>
+        </div>`;
+    }
+  }
+
+  return `
+    <div style="border:1px solid var(--border-color); border-radius:12px; padding:12px; margin-bottom:10px; background:var(--bg-card);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div style="font-weight:800;">${t['نوع الجهاز'] || ''} - ${t['الموديل'] || ''}</div>
+        <span style="font-size:0.78rem; color:var(--gold); font-weight:700;">كود: ${code}</span>
       </div>
-    `;
-  }).join('');
+      <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:6px;">
+        الكلفة: <strong>${t['السعر النهائي للزبون'] || 0}$</strong> | الحالة: <strong>${status}</strong>
+      </div>
+      <div class="repair-steps">
+        ${steps.map((s, i) => `<div class="step-row ${i < curIdx ? 'done' : (i === curIdx ? 'current' : '')}">${i < curIdx ? '✅' : (i === curIdx ? '🔵' : '⚪')} ${s}</div>`).join('')}
+      </div>
+      ${status.includes('مرفوض من الزبون') ? `<p style="color:var(--danger); font-weight:700; margin-top:8px; font-size:0.84rem;">تم تسجيل عدم موافقتك، يرجى مراجعة المحل لاستلام الجهاز.</p>` : ''}
+      ${approvalHtml}
+    </div>
+  `;
 }
 
-function addToCart(productId, priceUSD) {
-  const p = state.products.find(x => String(x['رقم المنتج']) === String(productId));
-  if (!p) return;
-  const v = getProductVariant(productId);
-  const existing = state.cart.find(i => i.productId === productId);
-  if (existing) existing.qty += 1;
-  else state.cart.push({ productId, variantId: v ? v['رقم الخيار (Variant_ID)'] : '', name: p['اسم الموديل'], salePriceUSD: priceUSD, qty: 1 });
-  saveCart();
-  showToast('تمت الإضافة إلى السلة');
-}
-
-function saveCart() {
-  localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(state.cart));
-  updateCartBadge();
-  renderCart();
-}
-
-function updateCartBadge() {
-  const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
-  const badge = document.getElementById('cartBadge');
-  badge.textContent = totalQty;
-  badge.classList.toggle('hidden', totalQty === 0);
-}
-
-function renderCart() {
-  const list = document.getElementById('cartItemsList');
-  const summary = document.getElementById('cartSummaryBox');
-  if (state.cart.length === 0) {
-    list.innerHTML = `<p style="font-size:0.84rem; color:var(--text-muted);">السلة فارغة حالياً.</p>`;
-    summary.classList.add('hidden');
-    return;
-  }
-  let totalUSD = 0;
-  list.innerHTML = state.cart.map((item, idx) => {
-    totalUSD += item.salePriceUSD * item.qty;
-    return `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-color);">
-        <div>
-          <div style="font-weight:700; font-size:0.88rem;">${item.name}</div>
-          <div style="font-size:0.78rem; color:var(--blue);">${formatSYP(item.salePriceUSD)} × ${item.qty}</div>
-        </div>
-        <button class="btn btn-outline" style="padding:4px 9px;" onclick="removeFromCart(${idx})">حذف</button>
-      </div>`;
-  }).join('');
-  document.getElementById('cartTotalText').textContent = formatSYP(totalUSD);
-  summary.classList.remove('hidden');
-}
-
-function removeFromCart(idx) {
-  state.cart.splice(idx, 1);
-  saveCart();
-}
-
-function openCheckoutModal() {
-  if (!state.customer) {
-    showToast('الرجاء تسجيل الدخول أولاً لإتمام الطلب');
-    openModal('authModal');
-    return;
-  }
-  document.getElementById('coAddress').value = state.customer.address || '';
-  updateCheckoutTotal();
-  toggleShamCashFields();
-  openModal('checkoutModal');
-}
-
-function toggleShamCashFields() {
-  const pay = document.getElementById('coPayment').value;
-  document.getElementById('shamCashBox').classList.toggle('hidden', pay !== 'شام كاش');
-}
-
-function updateCheckoutTotal() {
-  const totalUSD = state.cart.reduce((s, i) => s + i.salePriceUSD * i.qty, 0);
-  const itemsSYP = Math.round(totalUSD * (Number(state.settings.exchangeRate) || 1));
-  document.getElementById('coSummaryLine').textContent =
-    `سعر المنتجات: ${itemsSYP.toLocaleString('ar-SY')} ل.س (+ أجور التوصيل تُحدّد حسب الموقع وتُؤكّد عبر واتساب)`;
-}
-
-async function compressImageToWebP(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let { width, height } = img;
-        if (width > IMAGE_COMPRESS.maxWidth || height > IMAGE_COMPRESS.maxHeight) {
-          const ratio = Math.min(IMAGE_COMPRESS.maxWidth / width, IMAGE_COMPRESS.maxHeight / height);
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
-        }
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL(IMAGE_COMPRESS.format, IMAGE_COMPRESS.quality));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-async function submitOrder() {
-  const btn = document.getElementById('submitOrderBtn');
-  const paymentMethod = document.getElementById('coPayment').value;
-  const region = document.getElementById('coRegion').value;
-  let receiptBase64 = '';
-  const receiptInput = document.getElementById('coReceiptFile');
-  if (paymentMethod === 'شام كاش' && receiptInput.files && receiptInput.files[0]) {
-    receiptBase64 = await compressImageToWebP(receiptInput.files[0]);
-  }
-  btn.disabled = true;
-  btn.textContent = 'جاري الإرسال...';
-  try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'createOrder', source: 'الموقع',
-        customerId: state.customer.customerId, customerName: state.customer.name,
-        whatsapp: state.customer.phone, region,
-        address: document.getElementById('coAddress').value.trim(),
-        paymentMethod, shamCashRef: document.getElementById('coShamRef').value.trim(),
-        receiptBase64, shippingFee: 0,
-        notes: document.getElementById('coNotes').value.trim(), items: state.cart
-      })
-    });
-    const data = await res.json();
-    if (data.success) {
-      state.cart = [];
-      saveCart();
-      closeModal('checkoutModal');
-      showToast(`تم إرسال طلبك! رقم الطلب: ${data.orderId}`);
-      loadCustomerHistory();
-    } else showToast('حدث خطأ أثناء إرسال الطلب');
-  } catch (err) { showToast('تعذر إرسال الطلب، تحقق من الإنترنت'); }
-  finally { btn.disabled = false; btn.textContent = 'تأكيد الطلب'; }
-}
-
-// تتبع الصيانة بالكود (44425...) أو برقم الهاتف + موافقة/رفض الزبون
 async function trackRepairTicket() {
   const query = document.getElementById('repairCodeInput').value.trim();
   const box = document.getElementById('repairResultBox');
@@ -357,39 +56,20 @@ async function trackRepairTicket() {
       box.innerHTML = `<p style="color:var(--danger); font-size:0.86rem;">${data.message}</p>`;
       return;
     }
-    const t = data.ticket;
-    const status = String(t['حالة الصيانة الحالية'] || '');
-    const steps = ['تم الاستلام - قيد الفحص', 'بانتظار موافقة الزبون على الكلفة', 'قيد الصيانة', 'جاهز للاستلام', 'تم التسليم'];
-    const curIdx = steps.findIndex(s => status.includes(s));
-
-    const approvalHtml = status.includes('بانتظار موافقة الزبون')
-      ? `<div style="margin-top:12px; padding:10px; border-radius:10px; background:var(--bg-input); border:1px solid var(--gold);">
-           <p style="font-size:0.85rem; font-weight:700; margin-bottom:8px;">الكلفة المقترحة: ${t['السعر النهائي للزبون'] || 0}$ — هل توافق على البدء بالصيانة؟</p>
-           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-             <button class="btn btn-gold" style="flex:1;" onclick="respondRepairApproval('${t['كود المتابعة']}', true)">✅ موافق، ابدأ الصيانة</button>
-             <button class="btn btn-outline" style="flex:1; color:var(--danger); border-color:var(--danger);" onclick="respondRepairApproval('${t['كود المتابعة']}', false)">❌ غير موافق</button>
-           </div>
-         </div>`
-      : '';
-
-    box.innerHTML = `
-      <div style="border-top:1px solid var(--border-color); padding-top:10px;">
-        <div style="font-weight:800;">${t['نوع الجهاز']} - ${t['الموديل']}</div>
-        <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:6px;">الكود: <strong>${t['كود المتابعة']}</strong> | الكلفة: <strong>${t['السعر النهائي للزبون'] || 0}$</strong></div>
-        <div class="repair-steps">
-          ${steps.map((s, i) => `<div class="step-row ${i < curIdx ? 'done' : (i === curIdx ? 'current' : '')}">${i < curIdx ? '✅' : (i === curIdx ? '🔵' : '⚪')} ${s}</div>`).join('')}
-        </div>
-        ${status.includes('مرفوض من الزبون') ? `<p style="color:var(--danger); font-weight:700; margin-top:8px;">تم تسجيل عدم موافقتك، يرجى مراجعة المحل لاستلام الجهاز.</p>` : ''}
-        ${approvalHtml}
-      </div>
-    `;
+    box.innerHTML = buildRepairCardHtml(data.ticket, !!state.customer);
   } catch (err) {
     box.innerHTML = `<p style="color:var(--danger); font-size:0.86rem;">تعذر الاتصال حالياً.</p>`;
   }
 }
 
 async function respondRepairApproval(code, approved) {
-  if (!confirm(approved ? 'تأكيد الموافقة والبدء بصيانة الجهاز؟' : 'تأكيد عدم الموافقة وإلغاء الصيانة؟')) return;
+  if (!state.customer) {
+    showToast('سجّل دخولك أولاً للموافقة أو الرفض');
+    openModal('authModal');
+    return;
+  }
+  const msg = approved ? 'تأكيد الموافقة والبدء بصيانة الجهاز؟' : 'تأكيد عدم الموافقة وإلغاء الصيانة؟';
+  if (!confirm(msg)) return;
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
@@ -398,97 +78,15 @@ async function respondRepairApproval(code, approved) {
     const data = await res.json();
     if (data.success) {
       showToast(approved ? 'تم تأكيد موافقتك وبدء الصيانة' : 'تم تسجيل رفضك للصيانة');
-      trackRepairTicket();
-    } else showToast(data.message || 'حدث خطأ');
-  } catch (e) { showToast('تعذر الاتصال بالخادم'); }
-}
-
-// تسجيل / تحديث بيانات الزبون
-async function saveCustomerAuth() {
-  const name = document.getElementById('authName').value.trim();
-  const email = document.getElementById('authEmail').value.trim();
-  const phone = document.getElementById('authPhone').value.trim();
-  const address = document.getElementById('authAddress').value.trim();
-  if (!name || !email || !phone) {
-    showToast('الرجاء تعبئة الاسم والإيميل ورقم الهاتف');
-    return;
-  }
-  try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'upsertCustomer', name, email, phone, address })
-    });
-    const data = await res.json();
-    if (data.success) {
-      state.customer = { customerId: data.customerId, name, email, phone, address, joinedAt: data.joinedAt };
-      localStorage.setItem(STORAGE_KEYS.CUSTOMER, JSON.stringify(state.customer));
-      renderAccountProfile();
       loadCustomerHistory();
-      closeModal('authModal');
-      showToast('تم حفظ بياناتك بنجاح');
+      const searchBox = document.getElementById('repairResultBox');
+      if (searchBox && searchBox.innerHTML.trim()) trackRepairTicket();
+    } else {
+      showToast(data.message || 'حدث خطأ');
     }
-  } catch (err) { showToast('تعذر حفظ الحساب حالياً'); }
-}
-
-function openEditProfileModal() {
-  if (!state.customer) { openModal('authModal'); return; }
-  document.getElementById('authName').value = state.customer.name || '';
-  document.getElementById('authEmail').value = state.customer.email || '';
-  document.getElementById('authPhone').value = state.customer.phone || '';
-  document.getElementById('authAddress').value = state.customer.address || '';
-  openModal('authModal');
-}
-
-function logoutCustomer() {
-  if (!confirm('تسجيل الخروج من حسابك؟')) return;
-  localStorage.removeItem(STORAGE_KEYS.CUSTOMER);
-  state.customer = null;
-  renderAccountProfile();
-  document.getElementById('myOrdersList').textContent = 'سجّل دخولك لعرض طلباتك.';
-  document.getElementById('myRepairsList').textContent = 'سجّل دخولك لعرض أجهزتك.';
-  showToast('تم تسجيل الخروج');
-}
-
-function renderAccountProfile(stats = null) {
-  const box = document.getElementById('accountProfileBox');
-  const btn = document.getElementById('headerAuthBtn');
-  if (!state.customer) {
-    btn.textContent = 'دخول';
-    box.innerHTML = `<button class="btn btn-blue" style="width:100%;" onclick="openModal('authModal')">تسجيل الدخول / إنشاء حساب</button>`;
-    return;
+  } catch (e) {
+    showToast('تعذر الاتصال بالخادم');
   }
-  btn.textContent = state.customer.name.split(' ')[0];
-
-  const joinedDate = state.customer.joinedAt ? new Date(state.customer.joinedAt) : null;
-  const daysSince = joinedDate && !isNaN(joinedDate) ? Math.max(1, Math.floor((Date.now() - joinedDate.getTime()) / 86400000)) : '—';
-  const ordersCount = stats ? stats.ordersCount : '—';
-  const repairsCount = stats ? stats.repairsCount : '—';
-
-  box.innerHTML = `
-    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; text-align:center;">
-      <div style="background:var(--bg-input); padding:10px; border-radius:10px;">
-        <div style="font-size:1.1rem; font-weight:800; color:var(--gold);">${daysSince}</div>
-        <div style="font-size:0.72rem; color:var(--text-muted);">يوم معنا</div>
-      </div>
-      <div style="background:var(--bg-input); padding:10px; border-radius:10px;">
-        <div style="font-size:1.1rem; font-weight:800; color:var(--blue);">${ordersCount}</div>
-        <div style="font-size:0.72rem; color:var(--text-muted);">مشترياتك</div>
-      </div>
-      <div style="background:var(--bg-input); padding:10px; border-radius:10px;">
-        <div style="font-size:1.1rem; font-weight:800; color:var(--success);">${repairsCount}</div>
-        <div style="font-size:0.72rem; color:var(--text-muted);">صيانة</div>
-      </div>
-    </div>
-    <div style="font-size:0.86rem; line-height:1.7;">
-      <div><strong>الاسم:</strong> ${state.customer.name}</div>
-      <div><strong>الهاتف:</strong> ${state.customer.phone}</div>
-      <div><strong>البريد:</strong> ${state.customer.email}</div>
-    </div>
-    <div style="display:flex; gap:8px; margin-top:10px;">
-      <button class="btn btn-outline" style="flex:1;" onclick="openEditProfileModal()">تعديل بياناتي</button>
-      <button class="btn btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="logoutCustomer()">خروج</button>
-    </div>
-  `;
 }
 
 async function loadCustomerHistory() {
@@ -510,48 +108,17 @@ async function loadCustomerHistory() {
     });
 
     const ordersBox = document.getElementById('myOrdersList');
-    ordersBox.innerHTML = data.orders.length
-      ? data.orders.slice().reverse().map(o => `<div style="padding:8px 0; border-bottom:1px solid var(--border-color);"><strong>${o['رقم الفاتورة / الطلب']}</strong> — ${o['حالة الطلب']} — ${Number(o['المبلغ الإجمالي'] || 0).toLocaleString('ar-SY')} ل.س</div>`).join('')
-      : 'لا توجد طلبات سابقة بعد.';
+    if (ordersBox) {
+      ordersBox.innerHTML = data.orders.length
+        ? data.orders.slice().reverse().map(o => `<div style="padding:8px 0; border-bottom:1px solid var(--border-color);"><strong>${o['رقم الفاتورة / الطلب']}</strong> — ${o['حالة الطلب']} — ${Number(o['المبلغ الإجمالي'] || 0).toLocaleString('ar-SY')} ل.س</div>`).join('')
+        : 'لا توجد طلبات سابقة بعد.';
+    }
 
     const repairsBox = document.getElementById('myRepairsList');
-    repairsBox.innerHTML = data.repairs.length
-      ? data.repairs.slice().reverse().map(r => `<div style="padding:8px 0; border-bottom:1px solid var(--border-color);"><strong>${r['كود المتابعة']}</strong> (${r['الموديل']}) — ${r['حالة الصيانة الحالية']}</div>`).join('')
-      : 'لا توجد أجهزة صيانة مسجلة حالياً.';
+    if (repairsBox) {
+      repairsBox.innerHTML = data.repairs.length
+        ? data.repairs.slice().reverse().map(r => buildRepairCardHtml(r, true)).join('')
+        : 'لا توجد أجهزة صيانة مسجلة حالياً.';
+    }
   } catch (e) {}
-}
-
-function fillLocationFromGPS(inputId) {
-  if (!navigator.geolocation) { showToast('متصفحك لا يدعم تحديد الموقع التلقائي'); return; }
-  showToast('جاري تحديد موقعك...');
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const el = document.getElementById(inputId);
-      if (el) el.value = `https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
-      showToast('تم التقاط موقعك بنجاح');
-    },
-    () => showToast('تعذر الوصول للموقع، يرجى السماح بالصلاحية أو الكتابة يدوياً'),
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
-
-function switchTab(tabName) {
-  document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
-  document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  if (tabName === 'account') {
-    renderCart();
-    if (state.customer) loadCustomerHistory();
-  }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-
-function showToast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2800);
 }
