@@ -349,6 +349,7 @@ function renderAccounting() {
   }, 0);
 
   const totalRepairSYP = repairs.reduce((s, r) => s + (Number(r['السعر النهائي (ليرة سورية)']) || 0), 0);
+  const totalRepairProfitSYP = repairs.reduce((s, r) => s + (Number(r['صافي الربح (ليرة سورية)']) || Number(r['السعر النهائي (ليرة سورية)']) || 0), 0);
   const totalExpensesSYP = expenses.reduce((s, e) => s + (Number(e['المبلغ']) || 0), 0);
 
   const capitalUSD = adminState.variants.reduce((s, v) => s + ((Number(v['سعر التكلفة (دولار)']) || 0) * (Number(v['الكمية بالمخزون']) || 0)), 0);
@@ -363,7 +364,7 @@ function renderAccounting() {
 
   document.getElementById('kpiSales').innerHTML = `${Math.round(totalSalesSYP).toLocaleString('ar-SY')} ل.س<br><small style="color:var(--text-muted);">${totalSalesUSD.toFixed(2)} $</small>`;
   document.getElementById('kpiSalesProfit').innerHTML = `${Math.round(totalProfitSYP).toLocaleString('ar-SY')} ل.س<br><small style="color:var(--text-muted);">${totalProfitUSD.toFixed(2)} $</small>`;
-  document.getElementById('kpiRepairRev').innerHTML = `${Math.round(totalRepairSYP).toLocaleString('ar-SY')} ل.س`;
+  document.getElementById('kpiRepairRev').innerHTML = `${Math.round(totalRepairSYP).toLocaleString('ar-SY')} ل.س<br><small style="color:var(--success);">صافي الربح: ${Math.round(totalRepairProfitSYP).toLocaleString('ar-SY')} ل.س</small>`;
   document.getElementById('kpiCapital').innerHTML = `${capitalSYP.toLocaleString('ar-SY')} ل.س<br><small style="color:var(--text-muted);">${capitalUSD.toFixed(2)} $</small>`;
   document.getElementById('kpiExpenses').textContent = Math.round(totalExpensesSYP).toLocaleString('ar-SY');
   document.getElementById('kpiDebts').textContent = `علينا: ${debtsOnUs.toLocaleString('ar-SY')} | لنا: ${debtsForUs.toLocaleString('ar-SY')}`;
@@ -703,7 +704,7 @@ async function confirmDeleteProduct(productId, name) {
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-// ================= الصيانة =================
+// ================= الصيانة (السوري + مربع الحوار المحاسبي عند التسليم) =================
 async function lookupCustomerForRepair() {
   const creds = getAdminCreds();
   const phone = document.getElementById('rPhone').value.trim();
@@ -727,7 +728,9 @@ async function submitNewRepair() {
   const creds = getAdminCreds();
   const model = document.getElementById('rModel').value.trim();
   if (!model) { showToast('أدخل موديل الجهاز'); return; }
-  const priceUSD = Number(document.getElementById('rPriceUSD')?.value) || 0;
+  const rate = getRate();
+  const priceSYP = Number(document.getElementById('rPriceSYP')?.value) || 0;
+  const priceUSD = Number((priceSYP / rate).toFixed(4));
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
@@ -751,13 +754,14 @@ async function submitNewRepair() {
       document.getElementById('rModel').value = '';
       document.getElementById('rIssue').value = '';
       document.getElementById('rCondition').value = '';
-      if (document.getElementById('rPriceUSD')) document.getElementById('rPriceUSD').value = '';
+      if (document.getElementById('rPriceSYP')) document.getElementById('rPriceSYP').value = '';
       loadDashboardData();
     } else showToast(data.message || 'تعذر تسجيل الصيانة');
   } catch (e) { showToast('تعذر تسجيل الصيانة'); }
 }
 
 function renderRepairs() {
+  const rate = getRate();
   const isManager = (getAdminCreds()?.role || '') === 'مدير';
   const statuses = [
     'تم الاستلام - قيد الفحص',
@@ -770,9 +774,10 @@ function renderRepairs() {
   ];
   document.getElementById('adminRepairsBody').innerHTML = adminState.repairs.slice().reverse().map(r => {
     const code = r['كود المتابعة'];
-    const price = Number(r['السعر النهائي للزبون'] || 0);
+    const priceUSD = Number(r['السعر النهائي للزبون'] || 0);
+    const priceSYP = Number(r['السعر النهائي (ليرة سورية)']) || Math.round(priceUSD * rate);
     const phone = String(r['رقم الواتساب'] || '').replace(/\D/g, '');
-    const msg = encodeURIComponent(`مرحباً ${r['اسم الزبون'] || ''}، حالة جهازك (${r['الموديل']}) كود ${code}: ${r['حالة الصيانة الحالية']} - الكلفة: ${price}$.`);
+    const msg = encodeURIComponent(`مرحباً ${r['اسم الزبون'] || ''}، حالة جهازك (${r['الموديل']}) كود ${code}: ${r['حالة الصيانة الحالية']} - الكلفة: ${priceSYP.toLocaleString('ar-SY')} ل.س.`);
     const waLink = phone ? `https://wa.me/${phone}?text=${msg}` : '#';
     return `
       <tr>
@@ -780,14 +785,15 @@ function renderRepairs() {
         <td>${r['اسم الزبون'] || ''}</td>
         <td>${r['نوع الجهاز'] || ''} - ${r['الموديل'] || ''}</td>
         <td>${r['العطل المبلغ عنه'] || ''}</td>
-        <td style="min-width:120px;">
+        <td style="min-width:140px;">
           <div style="display:flex; gap:4px; align-items:center;">
-            <input type="number" id="rprice-${code}" class="form-control" style="padding:4px 6px; font-size:0.78rem; width:65px;" value="${price}" />
+            <input type="number" id="rprice-${code}" class="form-control" style="padding:4px 6px; font-size:0.78rem; width:85px;" value="${priceSYP}" />
             <button class="btn btn-blue" style="padding:4px 6px; font-size:0.72rem;" onclick="saveRepairPrice('${code}', '${r['حالة الصيانة الحالية']}')">حفظ</button>
           </div>
+          <small style="color:var(--text-muted);">≈ ${priceUSD.toFixed(2)} $</small>
         </td>
         <td>
-          <select class="form-control" style="padding:4px 8px; font-size:0.78rem;" onchange="changeRepairStatus('${code}', this.value)">
+          <select class="form-control" style="padding:4px 8px; font-size:0.78rem;" onchange="changeRepairStatus('${code}', this.value, ${priceSYP})">
             ${statuses.map(s => `<option value="${s}" ${r['حالة الصيانة الحالية'] === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </td>
@@ -801,27 +807,50 @@ function renderRepairs() {
 
 async function saveRepairPrice(code, currentStatus) {
   const creds = getAdminCreds();
-  const price = Number(document.getElementById(`rprice-${code}`).value) || 0;
+  const rate = getRate();
+  const priceSYP = Number(document.getElementById(`rprice-${code}`).value) || 0;
+  const priceUSD = Number((priceSYP / rate).toFixed(4));
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'updateRepairStatus', code, status: currentStatus, finalPriceUSD: price, token: creds.token })
+      body: JSON.stringify({ action: 'updateRepairStatus', code, status: currentStatus, finalPriceUSD: priceUSD, token: creds.token })
     });
     const data = await res.json();
-    if (data.success) { showToast(`تم حفظ سعر الصيانة (${price}$) للكود ${code}`); loadDashboardData(); }
+    if (data.success) { showToast(`تم حفظ السعر: ${priceSYP.toLocaleString('ar-SY')} ل.س (${priceUSD.toFixed(2)}$)`); loadDashboardData(); }
     else showToast(data.message || 'تعذر الحفظ');
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-async function changeRepairStatus(code, status) {
+async function changeRepairStatus(code, status, currentPriceSYP = 0) {
   const creds = getAdminCreds();
+  const rate = getRate();
+  const payload = { action: 'updateRepairStatus', code, status, token: creds.token };
+
+  if (status === 'تم التسليم') {
+    const costInput = prompt('كم كلّفتك قطع الغيار (بالليرة السورية)؟\n(اكتب 0 إذا لم تستخدم قطع غيار):', '0');
+    if (costInput === null) { renderRepairs(); return; }
+    const priceInput = prompt('كم المبلغ النهائي الذي أخدته من الزبون (بالليرة السورية)؟', String(currentPriceSYP || 0));
+    if (priceInput === null) { renderRepairs(); return; }
+
+    const partsSYP = Number(costInput) || 0;
+    const finalSYP = Number(priceInput) || 0;
+    payload.partsCost = Number((partsSYP / rate).toFixed(4));
+    payload.finalPriceUSD = Number((finalSYP / rate).toFixed(4));
+    payload.laborCost = Math.max(0, Number((payload.finalPriceUSD - payload.partsCost).toFixed(4)));
+    payload.paymentStatus = 'مدفوع';
+  }
+
   try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'updateRepairStatus', code, status, token: creds.token })
-    });
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
     const data = await res.json();
-    if (data.success) { showToast(status === 'جاهز للاستلام' ? 'تم التحديث وإرسال إشعار للزبون' : 'تم تحديث الحالة'); loadDashboardData(); }
+    if (data.success) {
+      if (status === 'تم التسليم') {
+        showToast(`تم التسليم والترحيل للمحاسبة! صافي ربح الصيانة: ${Number(data.profitSYP || 0).toLocaleString('ar-SY')} ل.س`);
+      } else {
+        showToast(status === 'جاهز للاستلام' ? 'تم التحديث وإرسال إشعار للزبون' : 'تم تحديث الحالة');
+      }
+      loadDashboardData();
+    }
   } catch (e) { showToast('فشل تحديث الحالة'); }
 }
 
@@ -855,6 +884,7 @@ async function saveExchangeRate() {
       showToast(`تم تحديث سعر الصرف إلى ${rate}`);
       renderProductSelects();
       renderAccounting();
+      renderRepairs();
     } else showToast(data.message || 'غير مصرح لك');
   } catch (e) { showToast('تعذر تحديث سعر الصرف'); }
 }
