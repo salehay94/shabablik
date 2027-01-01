@@ -36,6 +36,16 @@ function getAdminCreds() {
   try { return JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY)) || null; } catch (e) { return null; }
 }
 
+function getRate() {
+  const r = Number(adminState.settings['سعر الصرف الحالي']);
+  return r > 0 ? r : 1;
+}
+
+function toggleSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('hidden');
+}
+
 function initTheme() {
   const saved = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
   document.documentElement.setAttribute('data-theme', saved);
@@ -63,7 +73,6 @@ async function doAdminLogin() {
     const data = await res.json();
     if (!data.success) { showToast(data.message || 'بيانات الدخول غير صحيحة'); return; }
 
-    // حفظ الـ Session Token فقط بدون حفظ كلمة المرور بالمتصفح
     sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ token: data.token, name: data.admin.name, role: data.admin.role }));
     document.getElementById('adminLoginGate').classList.remove('open');
     applyRoleVisibility(data.admin.role);
@@ -137,30 +146,59 @@ async function loadDashboardData() {
 function renderProductSelects() {
   const posSel = document.getElementById('posVariantSelect');
   const purSel = document.getElementById('purVariantSelect');
+  const rate = getRate();
+
   const options = adminState.variants.map(v => {
     const p = adminState.products.find(x => String(x['رقم المنتج']) === String(v['رقم المنتج']));
-    const label = `${p ? p['اسم الموديل'] : v['رقم الخيار (Variant_ID)']} — المتوفر: ${v['الكمية بالمخزون'] || 0} — البيع: ${v['سعر البيع (دولار)'] || 0}$`;
-    return `<option value="${v['رقم الخيار (Variant_ID)']}" data-price="${v['سعر البيع (دولار)'] || 0}" data-name="${p ? p['اسم الموديل'] : ''}">${label}</option>`;
+    const saleUSD = Number(v['سعر البيع (دولار)'] || 0);
+    const saleSYP = Math.round(saleUSD * rate);
+    const label = `${p ? p['اسم الموديل'] : v['رقم الخيار (Variant_ID)']} — متوفر: ${v['الكمية بالمخزون'] || 0} — البيع: ${saleSYP.toLocaleString('ar-SY')} ل.س (${saleUSD}$)`;
+    return `<option value="${v['رقم الخيار (Variant_ID)']}" data-usd="${saleUSD}" data-syp="${saleSYP}" data-name="${p ? p['اسم الموديل'] : ''}">${label}</option>`;
   }).join('');
-  if (posSel) { posSel.innerHTML = options; onPosVariantChange(); }
+
+  if (posSel) {
+    posSel.innerHTML = `<option value="CUSTOM" data-usd="0" data-syp="0" data-name="">➕ خدمة / منتج حر (غير مسجل بالمخزون)</option>` + options;
+    onPosVariantChange();
+  }
   if (purSel) purSel.innerHTML = options;
 }
 
 function onPosVariantChange() {
   const sel = document.getElementById('posVariantSelect');
   const opt = sel && sel.options[sel.selectedIndex];
-  if (opt) document.getElementById('posPriceUSD').value = opt.dataset.price || 0;
+  const isCustom = opt && opt.value === 'CUSTOM';
+  const group = document.getElementById('posCustomNameGroup');
+  if (group) group.classList.toggle('hidden', !isCustom);
+  if (opt) document.getElementById('posPriceSYP').value = opt.dataset.syp || 0;
+  updatePosPreview();
 }
 
-// تسجيل بيع مباشر من المحل
+function updatePosPreview() {
+  const rate = getRate();
+  const syp = Number(document.getElementById('posPriceSYP')?.value) || 0;
+  const qty = Number(document.getElementById('posQty')?.value) || 1;
+  const unitUSD = syp / rate;
+  const totalUSD = unitUSD * qty;
+  const el = document.getElementById('posUsdPreview');
+  if (el) el.textContent = `للقطعة: ${unitUSD.toFixed(2)}$ | الإجمالي: ${(syp * qty).toLocaleString('ar-SY')} ل.س (${totalUSD.toFixed(2)}$)`;
+}
+
+// تسجيل بيع مباشر (الإدخال بالسوري ← يتحول للدولار تلقائياً)
 async function submitDirectSale() {
   const creds = getAdminCreds();
   const sel = document.getElementById('posVariantSelect');
   const opt = sel.options[sel.selectedIndex];
-  if (!opt) { showToast('لا يوجد منتجات مسجلة'); return; }
+  if (!opt) { showToast('اختر منتجاً أو خدمة'); return; }
+
+  const isCustom = opt.value === 'CUSTOM';
+  const customName = (document.getElementById('posCustomName')?.value || '').trim();
+  if (isCustom && !customName) { showToast('اكتب اسم الخدمة أو المنتج الحر'); return; }
 
   const qty = Number(document.getElementById('posQty').value) || 1;
-  const priceUSD = Number(document.getElementById('posPriceUSD').value) || 0;
+  const priceSYP = Number(document.getElementById('posPriceSYP').value) || 0;
+  const rate = getRate();
+  const priceUSD = Number((priceSYP / rate).toFixed(4));
+
   const btn = document.getElementById('posSubmitBtn');
   btn.disabled = true;
   btn.textContent = 'جاري التسجيل...';
@@ -172,12 +210,13 @@ async function submitDirectSale() {
         action: 'createOrder',
         token: creds.token,
         source: 'المحل مباشر',
+        deductStock: !isCustom,
         customerName: document.getElementById('posCustomerName').value.trim() || 'زبون مباشر',
         paymentMethod: document.getElementById('posPaymentMethod').value,
         shippingFee: 0,
         items: [{
-          variantId: opt.value,
-          name: opt.dataset.name,
+          variantId: isCustom ? '' : opt.value,
+          name: isCustom ? customName : opt.dataset.name,
           qty,
           salePriceUSD: priceUSD
         }]
@@ -185,13 +224,46 @@ async function submitDirectSale() {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`تم تسجيل البيع المباشر (${data.orderId}) وخصم الكمية`);
+      showToast(`تم تسجيل البيع (${data.orderId}) — ${(priceSYP * qty).toLocaleString('ar-SY')} ل.س`);
       document.getElementById('posQty').value = 1;
       document.getElementById('posCustomerName').value = '';
+      if (document.getElementById('posCustomName')) document.getElementById('posCustomName').value = '';
       loadDashboardData();
     } else showToast(data.message || 'تعذر تسجيل البيع');
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
   finally { btn.disabled = false; btn.textContent = 'تسجيل البيع وخصم من المخزون'; }
+}
+
+// إضافة فاتورة دين
+async function submitNewDebt() {
+  const creds = getAdminCreds();
+  const partyName = document.getElementById('debtParty').value.trim();
+  const amountSYP = Number(document.getElementById('debtAmount').value) || 0;
+  if (!partyName || amountSYP <= 0) { showToast('أدخل الاسم ومبلغ الفاتورة'); return; }
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'addDebtRecord',
+        token: creds.token,
+        type: document.getElementById('debtType').value,
+        partyName,
+        description: document.getElementById('debtDesc').value.trim(),
+        amountSYP,
+        paidSYP: Number(document.getElementById('debtPaid').value) || 0
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`تم تسجيل الدين (${data.id}) — المتبقي: ${data.remaining.toLocaleString('ar-SY')} ل.س`);
+      document.getElementById('debtParty').value = '';
+      document.getElementById('debtDesc').value = '';
+      document.getElementById('debtAmount').value = 0;
+      document.getElementById('debtPaid').value = 0;
+      document.getElementById('debtCardBox').classList.add('hidden');
+      loadDashboardData();
+    } else showToast(data.message || 'تعذر الحفظ');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
 // إضافة دفعة شراء جديدة وحساب متوسط التكلفة
@@ -220,10 +292,11 @@ async function submitStockPurchase() {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`تمت الإضافة! الكمية الكلية: ${data.totalQty} | متوسط التكلفة الجديد: ${data.weightedAvgCost}$`);
+      showToast(`تمت الإضافة! الكمية: ${data.totalQty} | متوسط التكلفة: ${data.weightedAvgCost}$`);
       document.getElementById('purQty').value = 1;
       document.getElementById('purUnitCostUSD').value = '';
       document.getElementById('purNewSaleUSD').value = '';
+      document.getElementById('purchaseCardBox').classList.add('hidden');
       loadDashboardData();
     } else showToast(data.message || 'تعذر إضافة الدفعة');
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
@@ -256,6 +329,7 @@ function clearDateFilter() {
 }
 
 function renderAccounting() {
+  const rate = getRate();
   const fromStr = document.getElementById('accFromDate').value;
   const toStr = document.getElementById('accToDate').value;
   const orders = adminState.orders.filter(o => inDateRange(o['التاريخ والوقت'], fromStr, toStr) && o['حالة الطلب'] !== 'مرفوض - ملغي');
@@ -263,13 +337,23 @@ function renderAccounting() {
   const items = adminState.orderItems.filter(i => orderIds.has(String(i['رقم الفاتورة / الطلب'])));
   const repairs = adminState.repairs.filter(r => inDateRange(r['تاريخ التسليم'] || r['تاريخ الاستلام'], fromStr, toStr));
   const expenses = adminState.expenses.filter(e => inDateRange(e['التاريخ'], fromStr, toStr));
-  const purchases = adminState.purchases.filter(p => inDateRange(p['التاريخ'], fromStr, toStr));
 
-  const totalSales = orders.reduce((s, o) => s + (Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي']) || 0), 0);
-  const totalSalesProfit = items.reduce((s, i) => s + (Number(i['الربح الصافي للسطر (ليرة سورية)']) || 0), 0);
-  const totalRepairRev = repairs.reduce((s, r) => s + (Number(r['السعر النهائي (ليرة سورية)']) || 0), 0);
-  const totalExpenses = expenses.reduce((s, e) => s + (Number(e['المبلغ']) || 0), 0);
-  const totalPurchases = purchases.reduce((s, p) => s + (Number(p['إجمالي الفاتورة']) || 0), 0);
+  // المبيعات والربح (سوري + دولار)
+  const totalSalesSYP = orders.reduce((s, o) => s + (Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي']) || 0), 0);
+  const totalSalesUSD = orders.reduce((s, o) => s + (Number(o['المبلغ الإجمالي (دولار)']) || ((Number(o['المبلغ الإجمالي (ليرة سورية)'] || 0)) / (Number(o['سعر الصرف وقت البيع']) || rate))), 0);
+
+  const totalProfitSYP = items.reduce((s, i) => s + (Number(i['الربح الصافي للسطر (ليرة سورية)']) || 0), 0);
+  const totalProfitUSD = items.reduce((s, i) => {
+    const r = Number(i['سعر الصرف وقت البيع']) || rate;
+    return s + ((Number(i['الربح الصافي للسطر (ليرة سورية)']) || 0) / r);
+  }, 0);
+
+  const totalRepairSYP = repairs.reduce((s, r) => s + (Number(r['السعر النهائي (ليرة سورية)']) || 0), 0);
+  const totalExpensesSYP = expenses.reduce((s, e) => s + (Number(e['المبلغ']) || 0), 0);
+
+  // رأس المال = مجموع (تكلفة القطعة بالدولار × الكمية المتوفرة بالمخزون)
+  const capitalUSD = adminState.variants.reduce((s, v) => s + ((Number(v['سعر التكلفة (دولار)']) || 0) * (Number(v['الكمية بالمخزون']) || 0)), 0);
+  const capitalSYP = Math.round(capitalUSD * rate);
 
   let debtsOnUs = 0, debtsForUs = 0;
   adminState.debts.forEach(d => {
@@ -278,16 +362,87 @@ function renderAccounting() {
     else debtsForUs += rem;
   });
 
-  document.getElementById('kpiSales').textContent = Math.round(totalSales).toLocaleString('ar-SY');
-  document.getElementById('kpiSalesProfit').textContent = Math.round(totalSalesProfit).toLocaleString('ar-SY');
-  document.getElementById('kpiRepairRev').textContent = Math.round(totalRepairRev).toLocaleString('ar-SY');
-  document.getElementById('kpiExpenses').textContent = Math.round(totalExpenses).toLocaleString('ar-SY');
-  document.getElementById('kpiPurchases').textContent = Math.round(totalPurchases).toLocaleString('ar-SY');
+  document.getElementById('kpiSales').innerHTML = `${Math.round(totalSalesSYP).toLocaleString('ar-SY')} ل.س<br><small style="color:var(--text-muted);">${totalSalesUSD.toFixed(2)} $</small>`;
+  document.getElementById('kpiSalesProfit').innerHTML = `${Math.round(totalProfitSYP).toLocaleString('ar-SY')} ل.س<br><small style="color:var(--text-muted);">${totalProfitUSD.toFixed(2)} $</small>`;
+  document.getElementById('kpiRepairRev').innerHTML = `${Math.round(totalRepairSYP).toLocaleString('ar-SY')} ل.س`;
+  document.getElementById('kpiCapital').innerHTML = `${capitalSYP.toLocaleString('ar-SY')} ل.س<br><small style="color:var(--text-muted);">${capitalUSD.toFixed(2)} $</small>`;
+  document.getElementById('kpiExpenses').textContent = Math.round(totalExpensesSYP).toLocaleString('ar-SY');
   document.getElementById('kpiDebts').textContent = `علينا: ${debtsOnUs.toLocaleString('ar-SY')} | لنا: ${debtsForUs.toLocaleString('ar-SY')}`;
 
+  // ملخص الفواتير المفصّل مع نوع القطعة والكمية والربح بالسوري والدولار
   document.getElementById('accOrdersBody').innerHTML = orders.length
-    ? orders.map(o => `<tr><td><strong>${o['رقم الفاتورة / الطلب']}</strong></td><td>${o['التاريخ والوقت'] ? String(o['التاريخ والوقت']).slice(0, 10) : ''}</td><td>${o['اسم الزبون'] || ''}</td><td>${o['مصدر البيع'] || ''}</td><td>${Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي'] || 0).toLocaleString('ar-SY')}</td><td>${o['سعر الصرف وقت البيع'] || '-'}</td><td>${o['حالة الطلب'] || ''}</td></tr>`).join('')
-    : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">لا توجد فواتير ضمن هذه الفترة.</td></tr>`;
+    ? orders.slice().reverse().map(o => {
+        const oid = String(o['رقم الفاتورة / الطلب']);
+        const oRate = Number(o['سعر الصرف وقت البيع']) || rate;
+        const oTotalSYP = Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي'] || 0);
+        const oTotalUSD = Number(o['المبلغ الإجمالي (دولار)']) || (oTotalSYP / oRate);
+
+        const oItems = adminState.orderItems.filter(i => String(i['رقم الفاتورة / الطلب']) === oid);
+        const itemsText = oItems.length
+          ? oItems.map(i => `${i['اسم المنتج'] || i['رقم الخيار (Variant_ID)']} (×${i['الكمية'] || 1})`).join('، ')
+          : '—';
+        const oProfitSYP = oItems.reduce((s, i) => s + (Number(i['الربح الصافي للسطر (ليرة سورية)']) || 0), 0);
+        const oProfitUSD = oProfitSYP / oRate;
+
+        return `
+          <tr>
+            <td><strong>${oid}</strong></td>
+            <td>${o['التاريخ والوقت'] ? String(o['التاريخ والوقت']).slice(0, 10) : ''}</td>
+            <td style="font-size:0.8rem; max-width:200px;">${itemsText}</td>
+            <td>${o['اسم الزبون'] || ''}<br><small style="color:var(--text-muted);">${o['مصدر البيع'] || ''}</small></td>
+            <td><strong>${oTotalSYP.toLocaleString('ar-SY')}</strong></td>
+            <td>${oTotalUSD.toFixed(2)}$</td>
+            <td style="color:var(--success); font-weight:700;">${Math.round(oProfitSYP).toLocaleString('ar-SY')} ل.س<br><small>(${oProfitUSD.toFixed(2)}$)</small></td>
+            <td>${oRate}</td>
+            <td>${o['حالة الطلب'] || ''}</td>
+          </tr>`;
+      }).join('')
+    : `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">لا توجد فواتير ضمن هذه الفترة.</td></tr>`;
+}
+
+// تصدير الفواتير المفلترة إلى Excel (CSV UTF-8)
+function exportAccountingCSV() {
+  const rate = getRate();
+  const fromStr = document.getElementById('accFromDate').value;
+  const toStr = document.getElementById('accToDate').value;
+  const orders = adminState.orders.filter(o => inDateRange(o['التاريخ والوقت'], fromStr, toStr) && o['حالة الطلب'] !== 'مرفوض - ملغي');
+  if (!orders.length) { showToast('لا توجد بيانات ضمن هذا الفلتر للتصدير'); return; }
+
+  const headers = ['رقم الطلب', 'التاريخ', 'نوع القطعة / الأصناف', 'الزبون', 'المصدر', 'طريقة الدفع', 'الإجمالي (ل.س)', 'الإجمالي ($)', 'الربح (ل.س)', 'الربح ($)', 'سعر الصرف', 'الحالة'];
+  const rows = orders.map(o => {
+    const oid = String(o['رقم الفاتورة / الطلب']);
+    const oRate = Number(o['سعر الصرف وقت البيع']) || rate;
+    const oTotalSYP = Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي'] || 0);
+    const oTotalUSD = Number(o['المبلغ الإجمالي (دولار)']) || (oTotalSYP / oRate);
+    const oItems = adminState.orderItems.filter(i => String(i['رقم الفاتورة / الطلب']) === oid);
+    const itemsText = oItems.map(i => `${i['اسم المنتج'] || ''} x${i['الكمية'] || 1}`).join(' | ');
+    const oProfitSYP = oItems.reduce((s, i) => s + (Number(i['الربح الصافي للسطر (ليرة سورية)']) || 0), 0);
+
+    return [
+      oid,
+      o['التاريخ والوقت'] ? String(o['التاريخ والوقت']).slice(0, 10) : '',
+      itemsText,
+      o['اسم الزبون'] || '',
+      o['مصدر البيع'] || '',
+      o['طريقة الدفع'] || '',
+      oTotalSYP,
+      oTotalUSD.toFixed(2),
+      Math.round(oProfitSYP),
+      (oProfitSYP / oRate).toFixed(2),
+      oRate,
+      o['حالة الطلب'] || ''
+    ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',');
+  });
+
+  const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `تقرير_محاسبة_شببلك_${fromStr || 'الكل'}_${toStr || 'اليوم'}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('تم تصدير ملف الإكسل بنجاح');
 }
 
 // ================= الطلبات والتوصيل والحذف =================
@@ -543,7 +698,7 @@ async function confirmDeleteProduct(productId, name) {
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-// ================= الصيانة (تسعير + تعديل + حذف) =================
+// ================= الصيانة (تسعير + تعديل + حذف + رفض من المحل) =================
 async function lookupCustomerForRepair() {
   const creds = getAdminCreds();
   const phone = document.getElementById('rPhone').value.trim();
@@ -604,7 +759,8 @@ function renderRepairs() {
     'قيد الصيانة',
     'جاهز للاستلام',
     'تم التسليم',
-    'مرفوض من الزبون - بانتظار الاستلام'
+    'مرفوض من الزبون - بانتظار الاستلام',
+    'مرفوض من المحل - تعذر الإصلاح'
   ];
   document.getElementById('adminRepairsBody').innerHTML = adminState.repairs.slice().reverse().map(r => {
     const code = r['كود المتابعة'];
@@ -688,8 +844,12 @@ async function saveExchangeRate() {
       body: JSON.stringify({ action: 'updateExchangeRate', rate, token: creds.token })
     });
     const data = await res.json();
-    if (data.success) showToast(`تم تحديث سعر الصرف إلى ${rate}`);
-    else showToast(data.message || 'غير مصرح لك');
+    if (data.success) {
+      adminState.settings['سعر الصرف الحالي'] = rate;
+      showToast(`تم تحديث سعر الصرف إلى ${rate}`);
+      renderProductSelects();
+      renderAccounting();
+    } else showToast(data.message || 'غير مصرح لك');
   } catch (e) { showToast('تعذر تحديث سعر الصرف'); }
 }
 
