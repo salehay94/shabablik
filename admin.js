@@ -290,7 +290,7 @@ function renderAccounting() {
     : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">لا توجد فواتير ضمن هذه الفترة.</td></tr>`;
 }
 
-// ================= الطلبات والتوصيل =================
+// ================= الطلبات والتوصيل والحذف =================
 function renderOrders() {
   const statuses = ['بانتظار التأكيد', 'مؤكد - قيد التجهيز', 'تم التسليم', 'مرفوض - ملغي'];
   const body = document.getElementById('adminOrdersBody');
@@ -329,7 +329,10 @@ function renderOrders() {
                 ${statuses.map(s => `<option value="${s}" ${o['حالة الطلب'] === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </td>
-            <td>${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.75rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : '—'}</td>
+            <td style="display:flex; gap:4px;">
+              ${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.72rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : ''}
+              <button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger);" onclick="deleteOrder('${orderId}')">حذف</button>
+            </td>
           </tr>`;
       }).join('')
     : `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">لا توجد طلبات حالياً.</td></tr>`;
@@ -365,6 +368,20 @@ async function changeOrderStatus(orderId, status) {
     const data = await res.json();
     if (data.success) { showToast(`تم تحديث حالة الطلب ${orderId}`); loadDashboardData(); }
     else showToast(data.message || 'تعذر التحديث');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
+}
+
+async function deleteOrder(orderId) {
+  if (!confirm(`هل أنت متأكد من حذف الطلب/الفاتورة ${orderId} وإرجاع الكميات للمخزون؟`)) return;
+  const creds = getAdminCreds();
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'deleteOrder', orderId, token: creds.token })
+    });
+    const data = await res.json();
+    if (data.success) { showToast(`تم حذف ${orderId} بنجاح`); loadDashboardData(); }
+    else showToast(data.message || 'تعذر الحذف');
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
@@ -526,7 +543,7 @@ async function confirmDeleteProduct(productId, name) {
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-// ================= الصيانة =================
+// ================= الصيانة (تسعير + تعديل + حذف) =================
 async function lookupCustomerForRepair() {
   const creds = getAdminCreds();
   const phone = document.getElementById('rPhone').value.trim();
@@ -550,6 +567,7 @@ async function submitNewRepair() {
   const creds = getAdminCreds();
   const model = document.getElementById('rModel').value.trim();
   if (!model) { showToast('أدخل موديل الجهاز'); return; }
+  const priceUSD = Number(document.getElementById('rPriceUSD')?.value) || 0;
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
@@ -562,11 +580,20 @@ async function submitNewRepair() {
         deviceType: document.getElementById('rDeviceType').value,
         model,
         issue: document.getElementById('rIssue').value.trim(),
-        conditionOnReceive: document.getElementById('rCondition').value.trim()
+        conditionOnReceive: document.getElementById('rCondition').value.trim(),
+        finalPriceUSD: priceUSD
       })
     });
     const data = await res.json();
-    if (data.success) { showToast(`تم تسجيل الجهاز بكود: ${data.code}`); adminState.linkedCustomerId = ''; loadDashboardData(); }
+    if (data.success) {
+      showToast(`تم تسجيل الجهاز بكود: ${data.code}`);
+      adminState.linkedCustomerId = '';
+      document.getElementById('rModel').value = '';
+      document.getElementById('rIssue').value = '';
+      document.getElementById('rCondition').value = '';
+      if (document.getElementById('rPriceUSD')) document.getElementById('rPriceUSD').value = '';
+      loadDashboardData();
+    } else showToast(data.message || 'تعذر تسجيل الصيانة');
   } catch (e) { showToast('تعذر تسجيل الصيانة'); }
 }
 
@@ -581,8 +608,9 @@ function renderRepairs() {
   ];
   document.getElementById('adminRepairsBody').innerHTML = adminState.repairs.slice().reverse().map(r => {
     const code = r['كود المتابعة'];
+    const price = Number(r['السعر النهائي للزبون'] || 0);
     const phone = String(r['رقم الواتساب'] || '').replace(/\D/g, '');
-    const msg = encodeURIComponent(`مرحباً ${r['اسم الزبون'] || ''}، حالة جهازك (${r['الموديل']}) كود ${code}: ${r['حالة الصيانة الحالية']}.`);
+    const msg = encodeURIComponent(`مرحباً ${r['اسم الزبون'] || ''}، حالة جهازك (${r['الموديل']}) كود ${code}: ${r['حالة الصيانة الحالية']} - الكلفة: ${price}$.`);
     const waLink = phone ? `https://wa.me/${phone}?text=${msg}` : '#';
     return `
       <tr>
@@ -590,15 +618,37 @@ function renderRepairs() {
         <td>${r['اسم الزبون'] || ''}</td>
         <td>${r['نوع الجهاز'] || ''} - ${r['الموديل'] || ''}</td>
         <td>${r['العطل المبلغ عنه'] || ''}</td>
-        <td>${r['السعر النهائي للزبون'] || 0}$</td>
+        <td style="min-width:120px;">
+          <div style="display:flex; gap:4px; align-items:center;">
+            <input type="number" id="rprice-${code}" class="form-control" style="padding:4px 6px; font-size:0.78rem; width:65px;" value="${price}" />
+            <button class="btn btn-blue" style="padding:4px 6px; font-size:0.72rem;" onclick="saveRepairPrice('${code}', '${r['حالة الصيانة الحالية']}')">حفظ</button>
+          </div>
+        </td>
         <td>
           <select class="form-control" style="padding:4px 8px; font-size:0.78rem;" onchange="changeRepairStatus('${code}', this.value)">
             ${statuses.map(s => `<option value="${s}" ${r['حالة الصيانة الحالية'] === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </td>
-        <td>${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.75rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : '—'}</td>
+        <td style="display:flex; gap:4px;">
+          ${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.72rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : ''}
+          <button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger);" onclick="deleteRepair('${code}')">حذف</button>
+        </td>
       </tr>`;
   }).join('');
+}
+
+async function saveRepairPrice(code, currentStatus) {
+  const creds = getAdminCreds();
+  const price = Number(document.getElementById(`rprice-${code}`).value) || 0;
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'updateRepairStatus', code, status: currentStatus, finalPriceUSD: price, token: creds.token })
+    });
+    const data = await res.json();
+    if (data.success) { showToast(`تم حفظ سعر الصيانة (${price}$) للكود ${code}`); loadDashboardData(); }
+    else showToast(data.message || 'تعذر الحفظ');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
 async function changeRepairStatus(code, status) {
@@ -611,6 +661,20 @@ async function changeRepairStatus(code, status) {
     const data = await res.json();
     if (data.success) { showToast(status === 'جاهز للاستلام' ? 'تم التحديث وإرسال إشعار للزبون' : 'تم تحديث الحالة'); loadDashboardData(); }
   } catch (e) { showToast('فشل تحديث الحالة'); }
+}
+
+async function deleteRepair(code) {
+  if (!confirm(`هل أنت متأكد من حذف تذكرة الصيانة رقم ${code} نهائياً؟`)) return;
+  const creds = getAdminCreds();
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'deleteRepairTicket', code, token: creds.token })
+    });
+    const data = await res.json();
+    if (data.success) { showToast(`تم حذف تذكرة الصيانة ${code}`); loadDashboardData(); }
+    else showToast(data.message || 'تعذر الحذف');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
 // ================= الإعدادات =================
