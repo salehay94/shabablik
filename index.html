@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0B0D10" />
-  <title>متجر ومحل شببلك | SHABABLIK</title>
-  <link rel="manifest" href="./manifest.json" />
+  <title>شببلك | SHABABLIK — متجر ومحل صيانة</title>
   <link rel="icon" href="./logo.jpg" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0B0D10" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -16,150 +16,133 @@
 
   <!-- الهيدر العلوي -->
   <header class="app-header">
-    <a href="#" class="brand-wrap" onclick="switchTab('home'); return false;">
-      <img id="headerLogo" src="./logo.jpg" alt="شببلك" class="brand-logo" />
+    <a href="./index.html" class="brand-wrap">
+      <img src="./logo.jpg" alt="شببلك" class="brand-logo" />
       <div class="brand-text">
-        <h1>شببلك</h1>
-        <span>SHABABLIK</span>
+        <h1>شببلك | SHABABLIK</h1>
+        <span>موبايلات • لابتوبات • صيانة</span>
       </div>
     </a>
-
     <div class="header-actions">
-      <button class="icon-btn" id="themeToggleBtn" title="تبديل الوضع الليلي/النهاري">🌙</button>
-      <button class="icon-btn" id="aboutBtn" title="من نحن وعنوان المحل">📍</button>
-      <button class="btn btn-gold" id="headerAuthBtn" style="padding: 7px 12px; font-size: 0.8rem;">دخول</button>
+      <button class="icon-btn" id="themeToggleBtn" title="تبديل الوضع">🌙</button>
+      <button class="icon-btn" id="aboutBtn" title="عن المتجر">📍</button>
+      <button class="btn btn-gold" id="headerAuthBtn" style="padding: 6px 12px; font-size: 0.8rem;">دخول</button>
     </div>
   </header>
 
   <main class="container">
 
-    <!-- 1. تبويب الرئيسية -->
+    <!-- 1. الرئيسية -->
     <section id="tab-home" class="tab-section">
-      <!-- شريط البحث السريع -->
-      <div class="card" style="padding: 10px; margin-bottom: 14px;">
-        <input type="search" id="homeSearchInput" class="form-control" placeholder="ابحث عن موبايل، لابتوب، شاحن أو موديل..." />
+      <div class="form-group" style="margin-top: 8px;">
+        <input type="search" id="homeSearchInput" class="form-control" placeholder="ابحث عن موبايل، لابتوب، شاحن، ماركة..." />
       </div>
 
-      <!-- بنر الإعلانات الديناميكي (مبدئياً إعلان لعبة فِطنة) -->
-      <div id="adBanner" class="card" style="margin-bottom: 14px; padding: 0; overflow: hidden; border: 1.5px solid var(--gold); background: linear-gradient(135deg, #0B1B12 0%, #162E1F 100%); color: #F8FAFC;">
-        <a id="adBannerLink" href="https://salehay94.github.io/fetna" target="_blank" rel="noopener" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; text-decoration: none; color: inherit;">
-          <div>
-            <span style="display:inline-block; background: var(--gold); color:#0B0D10; font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:999px; margin-bottom:6px;">إعلان مميز</span>
-            <h2 id="adBannerTitle" style="font-size: 1.05rem; font-weight: 800; color: #F2C94C; margin-bottom: 4px;">جرّب لعبة الألغاز «فِطنة» الآن!</h2>
-            <p id="adBannerDesc" style="font-size: 0.82rem; color: #D1D5DB;">اختبر ذكاءك ومعلوماتك في تحديات يومية شيّقة ومجانية من تطوير شببلك.</p>
-          </div>
-          <span class="btn btn-gold" style="white-space: nowrap; font-size: 0.8rem; padding: 8px 12px;">العب الآن</span>
-        </a>
-      </div>
-
-      <!-- أزرار أقسام سريعة -->
-      <div style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;" id="quickCatsRow">
-        <button class="btn btn-blue" onclick="filterAndShowCategory('ALL')">الكل</button>
+      <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:12px;">
+        <button class="btn btn-outline" onclick="filterAndShowCategory('ALL')">الكل</button>
         <button class="btn btn-outline" onclick="filterAndShowCategory('موبايل')">موبايلات</button>
         <button class="btn btn-outline" onclick="filterAndShowCategory('لابتوب')">لابتوبات</button>
-        <button class="btn btn-outline" onclick="filterAndShowCategory('شاحن')">شواحن وكابلات</button>
-        <button class="btn btn-outline" onclick="filterAndShowCategory('سماعات')">سماعات</button>
-        <button class="btn btn-outline" onclick="switchTab('offers')">العروض</button>
+        <button class="btn btn-outline" onclick="filterAndShowCategory('شاحن')">إكسسوارات</button>
       </div>
 
-      <h3 style="font-size: 1rem; margin-bottom: 10px;">أحدث المنتجات</h3>
       <div id="homeProductsGrid" class="products-grid"></div>
     </section>
 
-    <!-- 2. تبويب الأقسام -->
+    <!-- 2. الأقسام -->
     <section id="tab-categories" class="tab-section hidden">
-      <div class="card" style="margin-bottom: 12px;">
-        <h3 style="font-size: 1rem; margin-bottom: 10px;">تصفح حسب القسم</h3>
-        <div id="categoriesChips" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
-      </div>
+      <div id="categoriesChips" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; margin-bottom:12px;"></div>
       <div id="catProductsGrid" class="products-grid"></div>
     </section>
 
-    <!-- 3. تبويب العروض (المستعمل والخصومات) -->
+    <!-- 3. العروض والمستعمل -->
     <section id="tab-offers" class="tab-section hidden">
-      <div class="card" style="margin-bottom: 12px; border-right: 4px solid var(--danger);">
-        <h3 style="font-size: 1rem;">قسم العروض والأجهزة المستعملة</h3>
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">خصومات حصرية وموبايلات ولابتوبات مستعملة بحالة ممتازة ومفحوصة.</p>
+      <div class="card" style="margin-bottom:12px; border-right:4px solid var(--gold);">
+        <h3 style="font-size:1rem; margin:0;">🔥 العروض والأجهزة المستعملة</h3>
       </div>
       <div id="offersProductsGrid" class="products-grid"></div>
     </section>
 
-    <!-- 4. تبويب الصيانة -->
+    <!-- 4. الصيانة -->
     <section id="tab-repair" class="tab-section hidden">
-      <div class="card" style="margin-bottom: 14px;">
-        <h3 style="font-size: 1rem; margin-bottom: 8px;">تتبع حالة جهازك بالصيانة</h3>
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">أدخل كود الصيانة (مثل REP-101) وآخر 4 أرقام من رقم هاتفك:</p>
+      <div class="card" style="margin-bottom:14px;">
+        <h3 style="font-size:1rem; margin-bottom:8px;">تتبع حالة جهازك بالصيانة</h3>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">أدخل كود الصيانة (مثل 44425) أو رقم هاتفك:</p>
         <div class="form-group">
-          <input type="text" id="repairCodeInput" class="form-control" placeholder="كود المتابعة (مثال: REP-101)" />
-        </div>
-        <div class="form-group">
-          <input type="tel" id="repairPhoneLast4Input" class="form-control" placeholder="آخر 4 أرقام من رقم الهاتف (اختياري)" maxlength="4" />
+          <input type="text" id="repairCodeInput" class="form-control" placeholder="كود الصيانة أو رقم الهاتف (09xxxxxxxx)" />
         </div>
         <button class="btn btn-blue" style="width: 100%;" onclick="trackRepairTicket()">بحث عن الجهاز</button>
-        <div id="repairResultBox" style="margin-top: 14px;"></div>
+        <div id="repairResultBox" style="margin-top:12px;"></div>
       </div>
 
-      <div class="card" id="myRepairsCard">
-        <h3 style="font-size: 0.96rem; margin-bottom: 8px;">أجهزتي المسجلة في الصيانة</h3>
-        <div id="myRepairsList" style="font-size: 0.84rem; color: var(--text-muted);">سجّل دخول بحسابك لعرض أجهزتك تلقائياً.</div>
+      <div class="card">
+        <h3 style="font-size:1rem; margin-bottom:10px;">أجهزتي المسجلة في الصيانة</h3>
+        <div id="myRepairsList" style="font-size:0.86rem; color:var(--text-muted);">
+          لا توجد أجهزة صيانة مسجلة حالياً.
+        </div>
       </div>
     </section>
 
-    <!-- 5. تبويب حسابي والسلة -->
+    <!-- 5. حسابي والسلة -->
     <section id="tab-account" class="tab-section hidden">
-      <!-- بطاقة السلة -->
-      <div class="card" style="margin-bottom: 14px;">
-        <h3 style="font-size: 1rem; margin-bottom: 10px;">سلة المشتريات</h3>
-        <div id="cartItemsList" style="margin-bottom: 12px;"></div>
-        <div id="cartSummaryBox" class="hidden">
-          <div style="display:flex; justify-content:space-between; font-weight:800; margin-bottom:10px;">
-            <span>الإجمالي التقريبي:</span>
-            <span id="cartTotalText" style="color:var(--blue);">0 ل.س</span>
+      <div class="card" style="margin-bottom:14px;">
+        <h3 style="font-size:1rem; margin-bottom:10px;">👤 حسابي الشخصي</h3>
+        <div id="accountProfileBox"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <h3 style="font-size:1rem; margin-bottom:10px;">🛒 سلة المشتريات</h3>
+        <div id="cartItemsList"></div>
+        <div id="cartSummaryBox" class="hidden" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-color);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong>الإجمالي التقديري للمنتجات:</strong>
+            <strong id="cartTotalText" style="color:var(--blue); font-size:1.05rem;">0 ل.س</strong>
           </div>
           <button class="btn btn-gold" style="width:100%;" onclick="openCheckoutModal()">إتمام الطلب</button>
         </div>
       </div>
 
-      <!-- بطاقة حساب الزبون -->
-      <div class="card" style="margin-bottom: 14px;">
-        <h3 style="font-size: 1rem; margin-bottom: 8px;">حسابي</h3>
-        <div id="accountProfileBox"></div>
-      </div>
-
-      <!-- طلباتي السابقة -->
       <div class="card">
-        <h3 style="font-size: 0.96rem; margin-bottom: 8px;">طلباتي السابقة</h3>
-        <div id="myOrdersList" style="font-size: 0.84rem; color: var(--text-muted);">سجّل دخول لعرض طلباتك السابقة.</div>
+        <h3 style="font-size:1rem; margin-bottom:10px;">📦 طلباتي السابقة</h3>
+        <div id="myOrdersList" style="font-size:0.86rem; color:var(--text-muted);">
+          سجّل دخولك لعرض طلباتك.
+        </div>
       </div>
     </section>
 
   </main>
 
-  <!-- الشريط السفلي الثابت -->
+  <!-- شريط التنقل السفلي -->
   <nav class="bottom-nav">
     <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
-      <span class="nav-icon">🏠</span><span>الرئيسية</span>
+      <span class="nav-icon">🏠</span>
+      <span>الرئيسية</span>
     </button>
     <button class="nav-item" data-tab="categories" onclick="switchTab('categories')">
-      <span class="nav-icon">📂</span><span>الأقسام</span>
+      <span class="nav-icon">📁</span>
+      <span>الأقسام</span>
     </button>
     <button class="nav-item" data-tab="offers" onclick="switchTab('offers')">
-      <span class="nav-icon">🔥</span><span>العروض</span>
+      <span class="nav-icon">🔥</span>
+      <span>العروض</span>
     </button>
     <button class="nav-item" data-tab="repair" onclick="switchTab('repair')">
-      <span class="nav-icon">🛠️</span><span>الصيانة</span>
+      <span class="nav-icon">🛠️</span>
+      <span>الصيانة</span>
     </button>
     <button class="nav-item" data-tab="account" onclick="switchTab('account')">
-      <span class="nav-icon">🛒</span><span>حسابي</span>
-      <span id="cartBadge" class="cart-dot hidden">0</span>
+      <span class="nav-icon" style="position:relative;">
+        🛒
+        <span id="cartBadge" class="cart-badge hidden">0</span>
+      </span>
+      <span>حسابي</span>
     </button>
   </nav>
 
-  <!-- نافذة تسجيل الدخول / إكمال رقم الهاتف -->
+  <!-- نافذة تسجيل الدخول / بيانات الزبون -->
   <div id="authModal" class="modal-backdrop">
     <div class="modal-box">
-      <h3 style="margin-bottom: 8px;">تسجيل الدخول / بيانات الزبون</h3>
-      <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px;">أدخل اسمك وإيميل جوجل ورقم واتساب مرة واحدة لربط طلباتك وأجهزة الصيانة بحسابك.</p>
+      <h3 style="margin-bottom:6px;">تسجيل الدخول / بيانات الزبون</h3>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">أدخل اسمك وإيميل جوجل ورقم واتساب مرة واحدة لربط طلباتك وأجهزة الصيانة بحسابك.</p>
       <div class="form-group">
         <label class="form-label">الاسم الكامل</label>
         <input type="text" id="authName" class="form-control" placeholder="مثال: أحمد محمد" />
@@ -176,7 +159,7 @@
         <label class="form-label">العنوان الافتراضي</label>
         <div style="display:flex; gap:6px;">
           <input type="text" id="authAddress" class="form-control" placeholder="حلب - المنطقة - الشارع" />
-          <button type="button" class="btn btn-outline" style="white-space:nowrap; padding:8px 10px;" onclick="fillLocationFromGPS('authAddress')">📍 موقعي</button>
+          <button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="fillLocationFromGPS('authAddress')">📍 موقعي</button>
         </div>
       </div>
       <div style="display:flex; gap:8px;">
@@ -186,73 +169,18 @@
     </div>
   </div>
 
-  <!-- نافذة إتمام الطلب (شام كاش أو عند الاستلام) -->
+  <!-- نافذة إتمام الطلب -->
   <div id="checkoutModal" class="modal-backdrop">
     <div class="modal-box">
-      <h3 style="margin-bottom: 10px;">إتمام الطلب</h3>
+      <h3 style="margin-bottom:10px;">إتمام الطلب</h3>
       <div class="form-group">
         <label class="form-label">المنطقة</label>
-        <select id="coRegion" class="form-control" onchange="updateCheckoutTotal()">
-          <option value="داخل حلب">داخل حلب (توصيل / دفع عند الاستلام أو شام كاش)</option>
-          <option value="محافظة أخرى">خارج حلب / محافظة أخرى (شام كاش فقط)</option>
+        <select id="coRegion" class="form-control">
+          <option value="داخل حلب">داخل حلب</option>
+          <option value="ريف حلب">ريف حلب</option>
+          <option value="محافظة أخرى">محافظة أخرى</option>
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label">العنوان التفصيلي</label>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="coAddress" class="form-control" placeholder="الحي، الشارع، نقطة علام" />
-          <button type="button" class="btn btn-outline" style="white-space:nowrap; padding:8px 10px;" onclick="fillLocationFromGPS('coAddress')">📍 موقعي</button>
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">طريقة الدفع</label>
-        <select id="coPayment" class="form-control" onchange="toggleShamCashFields()">
-          <option value="عند الاستلام">الدفع عند الاستلام (داخل حلب)</option>
-          <option value="شام كاش">تحويل عبر شام كاش (Sham Cash)</option>
-        </select>
-      </div>
-
-      <div id="shamCashBox" class="card hidden" style="margin-bottom: 12px; background: var(--bg-input); text-align:center;">
-        <p style="font-size: 0.82rem; margin-bottom: 6px;">حساب شام كاش للتحويل: <strong id="shamCashAccountText">—</strong></p>
-        <img id="shamCashQrImg" src="" alt="QR شام كاش" class="hidden" style="max-width:180px; width:100%; border-radius:10px; border:1px solid var(--border-color); margin:8px auto; display:block;" />
-        <div class="form-group" style="text-align:right;">
-          <label class="form-label">رقم عملية التحويل</label>
-          <input type="text" id="coShamRef" class="form-control" placeholder="أدخل رقم العملية" />
-        </div>
-        <div class="form-group" style="text-align:right;">
-          <label class="form-label">صورة إيصال التحويل (تُضغط تلقائياً)</label>
-          <input type="file" id="coReceiptFile" class="form-control" accept="image/*" />
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">ملاحظات إضافية</label>
-        <textarea id="coNotes" class="form-control" rows="2" placeholder="أي ملاحظة للتوصيل..."></textarea>
-      </div>
-
-      <p id="coSummaryLine" style="font-weight:800; color:var(--blue); margin-bottom:12px;"></p>
-
-      <div style="display:flex; gap:8px;">
-        <button class="btn btn-gold" id="submitOrderBtn" style="flex:1;" onclick="submitOrder()">تأكيد الطلب</button>
-        <button class="btn btn-outline" onclick="closeModal('checkoutModal')">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- نافذة من نحن وعنوان المحل -->
-  <div id="aboutModal" class="modal-backdrop">
-    <div class="modal-box">
-      <h3 style="margin-bottom: 10px;">من نحن وعنوان المحل</h3>
-      <p id="aboutText" style="font-size: 0.9rem; line-height: 1.6; margin-bottom: 12px;">متجر ومحل شببلك للموبايلات، اللابتوبات الجديدة والمستعملة، الإكسسوارات والصيانة الاحترافية.</p>
-      <p style="font-size: 0.88rem; margin-bottom: 8px;"><strong>العنوان:</strong> <span id="storeAddressText">سيتم إضافة العنوان قريباً</span></p>
-      <a id="storeMapLink" href="#" target="_blank" rel="noopener" class="btn btn-blue hidden" style="width:100%; margin-bottom:10px;">فتح الموقع على خرائط جوجل</a>
-      <button class="btn btn-outline" style="width:100%;" onclick="closeModal('aboutModal')">إغلاق</button>
-    </div>
-  </div>
-
-  <div id="toast" class="toast"></div>
-
-  <script src="./config.js"></script>
-  <script src="./app.js"></script>
-</body>
-</html>
+        <label class="form-label">العنوان بالتفصيل أو رابط الموقع</label>
+        <div style="display:
