@@ -89,6 +89,23 @@ function fixDriveImageUrl(url) {
   return url;
 }
 
+function renderHomeAds(settings) {
+  const wrap = document.getElementById('homeAdsBanner');
+  if (!wrap || !settings) return;
+  const ads = [];
+  if (settings.ad1Url) ads.push({ text: settings.ad1Text || 'إعلان مميز', url: settings.ad1Url });
+  if (settings.ad2Url) ads.push({ text: settings.ad2Text || 'إعلان مميز', url: settings.ad2Url });
+
+  if (!ads.length) { wrap.classList.add('hidden'); return; }
+  wrap.style.gridTemplateColumns = ads.length === 2 ? '1fr 1fr' : '1fr';
+  wrap.innerHTML = ads.map(a => `
+    <a href="${a.url}" target="_blank" rel="noopener"
+       style="display:flex; align-items:center; justify-content:center; height:44px; padding:0 10px; border-radius:10px; background:linear-gradient(135deg,#0B0D10,#1e242d); color:var(--gold); border:1px solid var(--gold); font-size:0.8rem; font-weight:700; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+      📢 ${a.text}
+    </a>`).join('');
+  wrap.classList.remove('hidden');
+}
+
 async function fetchStoreData() {
   try {
     const res = await fetch(`${API_URL}?action=getStoreData`);
@@ -114,6 +131,7 @@ async function fetchStoreData() {
         mapBtn.href = data.settings['رابط خريطة جوجل'];
         mapBtn.classList.remove('hidden');
       }
+      renderHomeAds(data.settings);
     }
 
     renderCategoriesChips();
@@ -354,48 +372,52 @@ async function submitOrder() {
   finally { btn.disabled = false; btn.textContent = 'تأكيد الطلب'; }
 }
 
+// بطاقة صيانة مطوية وأنيقة للزبون
 function buildRepairCardHtml(t, isLoggedIn) {
   const status = String(t['حالة الصيانة الحالية'] || '');
   const code = String(t['كود المتابعة'] || '');
+  const price = Number(t['السعر النهائي للزبون'] || 0);
   const steps = ['تم الاستلام - قيد الفحص', 'بانتظار موافقة الزبون على الكلفة', 'قيد الصيانة', 'جاهز للاستلام', 'تم التسليم'];
   const curIdx = steps.findIndex(s => status.includes(s));
 
+  let statusColor = 'var(--blue)';
+  if (status.includes('جاهز')) statusColor = 'var(--success)';
+  else if (status.includes('مرفوض')) statusColor = 'var(--danger)';
+  else if (status.includes('بانتظار موافقة')) statusColor = 'var(--gold)';
+
   let approvalHtml = '';
   if (status.includes('بانتظار موافقة الزبون')) {
-    if (isLoggedIn) {
-      approvalHtml = `
-        <div style="margin-top:10px; padding:10px; border-radius:10px; background:var(--bg-input); border:1px solid var(--gold);">
-          <p style="font-size:0.84rem; font-weight:700; margin-bottom:8px;">الكلفة المقترحة: ${t['السعر النهائي للزبون'] || 0}$ — هل توافق على البدء بالصيانة؟</p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-gold" style="flex:1;" onclick="respondRepairApproval('${code}', true)">✅ موافق، ابدأ الصيانة</button>
-            <button class="btn btn-outline" style="flex:1; color:var(--danger); border-color:var(--danger);" onclick="respondRepairApproval('${code}', false)">❌ غير موافق</button>
-          </div>
-        </div>`;
-    } else {
-      approvalHtml = `
-        <div style="margin-top:10px; padding:10px; border-radius:10px; background:var(--bg-input); border:1px solid var(--blue);">
-          <p style="font-size:0.84rem; font-weight:700; margin-bottom:8px;">جهازك بانتظار موافقتك على الكلفة (${t['السعر النهائي للزبون'] || 0}$).</p>
-          <button class="btn btn-blue" style="width:100%;" onclick="openModal('authModal')">سجّل دخولك للموافقة أو الرفض</button>
-        </div>`;
-    }
+    approvalHtml = isLoggedIn
+      ? `<div style="margin-top:8px; padding:8px; border-radius:8px; background:var(--bg-input); border:1px solid var(--gold);">
+           <p style="font-size:0.82rem; font-weight:700; margin-bottom:6px;">الكلفة المقترحة: ${price}$ — هل توافق؟</p>
+           <div style="display:flex; gap:6px;">
+             <button class="btn btn-gold" style="flex:1; padding:6px; font-size:0.8rem;" onclick="respondRepairApproval('${code}', true)">✅ موافق</button>
+             <button class="btn btn-outline" style="flex:1; padding:6px; font-size:0.8rem; color:var(--danger); border-color:var(--danger);" onclick="respondRepairApproval('${code}', false)">❌ رفض</button>
+           </div>
+         </div>`
+      : `<button class="btn btn-blue" style="width:100%; margin-top:8px; padding:6px; font-size:0.8rem;" onclick="openModal('authModal')">سجّل دخولك للموافقة أو الرفض</button>`;
   }
 
   return `
-    <div style="border:1px solid var(--border-color); border-radius:12px; padding:12px; margin-bottom:10px; background:var(--bg-card);">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <div style="font-weight:800;">${t['نوع الجهاز'] || ''} - ${t['الموديل'] || ''}</div>
-        <span style="font-size:0.78rem; color:var(--gold); font-weight:700;">كود: ${code}</span>
+    <details style="border:1px solid var(--border-color); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:var(--bg-card);">
+      <summary style="cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <strong style="font-size:0.9rem;">${t['نوع الجهاز'] || ''} - ${t['الموديل'] || ''}</strong>
+          <div style="font-size:0.78rem; color:${statusColor}; font-weight:700;">${status}</div>
+        </div>
+        <div style="text-align:left; font-size:0.76rem; color:var(--text-muted);">
+          <div>كود: <strong>${code}</strong></div>
+          <div>${price}$ ▾</div>
+        </div>
+      </summary>
+      <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-color);">
+        <div class="repair-steps">
+          ${steps.map((s, i) => `<div class="step-row ${i < curIdx ? 'done' : (i === curIdx ? 'current' : '')}" style="font-size:0.78rem;">${i < curIdx ? '✅' : (i === curIdx ? '🔵' : '⚪')} ${s}</div>`).join('')}
+        </div>
+        ${status.includes('مرفوض من الزبون') ? `<p style="color:var(--danger); font-weight:700; margin-top:8px; font-size:0.82rem;">تم تسجيل عدم موافقتك، يرجى مراجعة المحل لاستلام الجهاز.</p>` : ''}
+        ${approvalHtml}
       </div>
-      <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:6px;">
-        الكلفة: <strong>${t['السعر النهائي للزبون'] || 0}$</strong> | الحالة: <strong>${status}</strong>
-      </div>
-      <div class="repair-steps">
-        ${steps.map((s, i) => `<div class="step-row ${i < curIdx ? 'done' : (i === curIdx ? 'current' : '')}">${i < curIdx ? '✅' : (i === curIdx ? '🔵' : '⚪')} ${s}</div>`).join('')}
-      </div>
-      ${status.includes('مرفوض من الزبون') ? `<p style="color:var(--danger); font-weight:700; margin-top:8px; font-size:0.84rem;">تم تسجيل عدم موافقتك، يرجى مراجعة المحل لاستلام الجهاز.</p>` : ''}
-      ${approvalHtml}
-    </div>
-  `;
+    </details>`;
 }
 
 async function trackRepairTicket() {
@@ -561,9 +583,17 @@ async function loadCustomerHistory() {
 
     const repairsBox = document.getElementById('myRepairsList');
     if (repairsBox) {
-      repairsBox.innerHTML = data.repairs.length
-        ? data.repairs.slice().reverse().map(r => buildRepairCardHtml(r, true)).join('')
-        : 'لا توجد أجهزة صيانة مسجلة حالياً.';
+      const all = (data.repairs || []).slice().reverse();
+      if (!all.length) { repairsBox.innerHTML = 'لا توجد أجهزة صيانة مسجلة حالياً.'; return; }
+
+      const active = all.filter(r => !String(r['حالة الصيانة الحالية']).includes('تم التسليم') && !String(r['حالة الصيانة الحالية']).includes('مرفوض'));
+      const done = all.filter(r => String(r['حالة الصيانة الحالية']).includes('تم التسليم') || String(r['حالة الصيانة الحالية']).includes('مرفوض'));
+
+      let html = active.map(r => buildRepairCardHtml(r, true)).join('');
+      if (done.length) {
+        html += `<details style="margin-top:8px;"><summary style="cursor:pointer; font-size:0.82rem; color:var(--text-muted); font-weight:700;">عرض الأجهزة المنتهية / المرفوضة (${done.length})</summary><div style="margin-top:8px;">${done.map(r => buildRepairCardHtml(r, true)).join('')}</div></details>`;
+      }
+      repairsBox.innerHTML = html || 'لا توجد أجهزة صيانة حالياً.';
     }
   } catch (e) {}
 }
