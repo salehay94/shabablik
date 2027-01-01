@@ -372,11 +372,14 @@ async function submitOrder() {
   finally { btn.disabled = false; btn.textContent = 'تأكيد الطلب'; }
 }
 
-// بطاقة صيانة مطوية وأنيقة للزبون
+// بطاقة صيانة مطوية وأنيقة للزبون (السعر بالليرة السورية فقط)
 function buildRepairCardHtml(t, isLoggedIn) {
   const status = String(t['حالة الصيانة الحالية'] || '');
   const code = String(t['كود المتابعة'] || '');
-  const price = Number(t['السعر النهائي للزبون'] || 0);
+  const priceUSD = Number(t['السعر النهائي للزبون'] || 0);
+  const priceSYP = Number(t['السعر النهائي (ليرة سورية)']) || Math.round(priceUSD * (Number(state.settings.exchangeRate) || 1));
+  const priceText = `${priceSYP.toLocaleString('ar-SY')} ل.س`;
+
   const steps = ['تم الاستلام - قيد الفحص', 'بانتظار موافقة الزبون على الكلفة', 'قيد الصيانة', 'جاهز للاستلام', 'تم التسليم'];
   const curIdx = steps.findIndex(s => status.includes(s));
 
@@ -389,7 +392,7 @@ function buildRepairCardHtml(t, isLoggedIn) {
   if (status.includes('بانتظار موافقة الزبون')) {
     approvalHtml = isLoggedIn
       ? `<div style="margin-top:8px; padding:8px; border-radius:8px; background:var(--bg-input); border:1px solid var(--gold);">
-           <p style="font-size:0.82rem; font-weight:700; margin-bottom:6px;">الكلفة المقترحة: ${price}$ — هل توافق؟</p>
+           <p style="font-size:0.82rem; font-weight:700; margin-bottom:6px;">الكلفة المقترحة: ${priceText} — هل توافق؟</p>
            <div style="display:flex; gap:6px;">
              <button class="btn btn-gold" style="flex:1; padding:6px; font-size:0.8rem;" onclick="respondRepairApproval('${code}', true)">✅ موافق</button>
              <button class="btn btn-outline" style="flex:1; padding:6px; font-size:0.8rem; color:var(--danger); border-color:var(--danger);" onclick="respondRepairApproval('${code}', false)">❌ رفض</button>
@@ -407,7 +410,7 @@ function buildRepairCardHtml(t, isLoggedIn) {
         </div>
         <div style="text-align:left; font-size:0.76rem; color:var(--text-muted);">
           <div>كود: <strong>${code}</strong></div>
-          <div>${price}$ ▾</div>
+          <div style="color:var(--blue); font-weight:700;">${priceText} ▾</div>
         </div>
       </summary>
       <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-color);">
