@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
   const saved = getAdminCreds();
-  if (saved && saved.email && saved.pass) {
+  if (saved && saved.token) {
     document.getElementById('adminLoginGate').classList.remove('open');
     applyRoleVisibility(saved.role || 'مدير');
     loadDashboardData();
@@ -63,7 +63,8 @@ async function doAdminLogin() {
     const data = await res.json();
     if (!data.success) { showToast(data.message || 'بيانات الدخول غير صحيحة'); return; }
 
-    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ email, pass, name: data.admin.name, role: data.admin.role }));
+    // حفظ الـ Session Token فقط بدون حفظ كلمة المرور بالمتصفح
+    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ token: data.token, name: data.admin.name, role: data.admin.role }));
     document.getElementById('adminLoginGate').classList.remove('open');
     applyRoleVisibility(data.admin.role);
     loadDashboardData();
@@ -75,7 +76,11 @@ async function doAdminLogin() {
   }
 }
 
-function doAdminLogout() {
+async function doAdminLogout() {
+  const creds = getAdminCreds();
+  if (creds && creds.token) {
+    try { await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'adminLogout', token: creds.token }) }); } catch (e) {}
+  }
   sessionStorage.removeItem(ADMIN_SESSION_KEY);
   location.reload();
 }
@@ -105,9 +110,9 @@ function switchAdminTab(tab) {
 
 async function loadDashboardData() {
   const creds = getAdminCreds();
-  if (!creds) return;
+  if (!creds || !creds.token) return;
   try {
-    const url = `${API_URL}?action=getAdminDashboard&adminEmail=${encodeURIComponent(creds.email)}&adminPass=${encodeURIComponent(creds.pass)}`;
+    const url = `${API_URL}?action=getAdminDashboard&token=${encodeURIComponent(creds.token)}`;
     const res = await fetch(url);
     const data = await res.json();
     if (!data.success) {
@@ -118,6 +123,7 @@ async function loadDashboardData() {
     Object.assign(adminState, data);
     document.getElementById('sExchangeRate').value = data.settings['سعر الصرف الحالي'] || 1;
     renderCategoriesDropdown();
+    renderProductSelects();
     renderAccounting();
     renderOrders();
     renderProducts();
@@ -125,6 +131,103 @@ async function loadDashboardData() {
   } catch (err) {
     showToast('خطأ في الاتصال بالخادم');
   }
+}
+
+// تعبئة القوائم المنسدلة للبيع المباشر وإضافة دفعة الشراء
+function renderProductSelects() {
+  const posSel = document.getElementById('posVariantSelect');
+  const purSel = document.getElementById('purVariantSelect');
+  const options = adminState.variants.map(v => {
+    const p = adminState.products.find(x => String(x['رقم المنتج']) === String(v['رقم المنتج']));
+    const label = `${p ? p['اسم الموديل'] : v['رقم الخيار (Variant_ID)']} — المتوفر: ${v['الكمية بالمخزون'] || 0} — البيع: ${v['سعر البيع (دولار)'] || 0}$`;
+    return `<option value="${v['رقم الخيار (Variant_ID)']}" data-price="${v['سعر البيع (دولار)'] || 0}" data-name="${p ? p['اسم الموديل'] : ''}">${label}</option>`;
+  }).join('');
+  if (posSel) { posSel.innerHTML = options; onPosVariantChange(); }
+  if (purSel) purSel.innerHTML = options;
+}
+
+function onPosVariantChange() {
+  const sel = document.getElementById('posVariantSelect');
+  const opt = sel && sel.options[sel.selectedIndex];
+  if (opt) document.getElementById('posPriceUSD').value = opt.dataset.price || 0;
+}
+
+// تسجيل بيع مباشر من المحل
+async function submitDirectSale() {
+  const creds = getAdminCreds();
+  const sel = document.getElementById('posVariantSelect');
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) { showToast('لا يوجد منتجات مسجلة'); return; }
+
+  const qty = Number(document.getElementById('posQty').value) || 1;
+  const priceUSD = Number(document.getElementById('posPriceUSD').value) || 0;
+  const btn = document.getElementById('posSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'جاري التسجيل...';
+
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'createOrder',
+        token: creds.token,
+        source: 'المحل مباشر',
+        customerName: document.getElementById('posCustomerName').value.trim() || 'زبون مباشر',
+        paymentMethod: document.getElementById('posPaymentMethod').value,
+        shippingFee: 0,
+        items: [{
+          variantId: opt.value,
+          name: opt.dataset.name,
+          qty,
+          salePriceUSD: priceUSD
+        }]
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`تم تسجيل البيع المباشر (${data.orderId}) وخصم الكمية`);
+      document.getElementById('posQty').value = 1;
+      document.getElementById('posCustomerName').value = '';
+      loadDashboardData();
+    } else showToast(data.message || 'تعذر تسجيل البيع');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
+  finally { btn.disabled = false; btn.textContent = 'تسجيل البيع وخصم من المخزون'; }
+}
+
+// إضافة دفعة شراء جديدة وحساب متوسط التكلفة
+async function submitStockPurchase() {
+  const creds = getAdminCreds();
+  const variantId = document.getElementById('purVariantSelect').value;
+  const qty = Number(document.getElementById('purQty').value) || 0;
+  const unitCostUSD = Number(document.getElementById('purUnitCostUSD').value) || 0;
+  if (!variantId || qty <= 0) { showToast('اختر المنتج وأدخل كمية صحيحة'); return; }
+
+  const btn = document.getElementById('purSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'جاري الحفظ...';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'addStockPurchase',
+        token: creds.token,
+        variantId,
+        qty,
+        unitCostUSD,
+        newSaleUSD: document.getElementById('purNewSaleUSD').value,
+        supplier: document.getElementById('purSupplier').value.trim()
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`تمت الإضافة! الكمية الكلية: ${data.totalQty} | متوسط التكلفة الجديد: ${data.weightedAvgCost}$`);
+      document.getElementById('purQty').value = 1;
+      document.getElementById('purUnitCostUSD').value = '';
+      document.getElementById('purNewSaleUSD').value = '';
+      loadDashboardData();
+    } else showToast(data.message || 'تعذر إضافة الدفعة');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
+  finally { btn.disabled = false; btn.textContent = 'إضافة الدفعة وتحديث متوسط التكلفة'; }
 }
 
 // ================= المحاسبة =================
@@ -187,7 +290,7 @@ function renderAccounting() {
     : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">لا توجد فواتير ضمن هذه الفترة.</td></tr>`;
 }
 
-// ================= الطلبات (تأكيد / تسليم / رفض وإرجاع المخزون) =================
+// ================= الطلبات والتوصيل =================
 function renderOrders() {
   const statuses = ['بانتظار التأكيد', 'مؤكد - قيد التجهيز', 'تم التسليم', 'مرفوض - ملغي'];
   const body = document.getElementById('adminOrdersBody');
@@ -195,7 +298,14 @@ function renderOrders() {
     ? adminState.orders.slice().reverse().map(o => {
         const orderId = o['رقم الفاتورة / الطلب'];
         const phone = String(o['رقم الواتساب'] || '').replace(/\D/g, '');
-        const waMsg = encodeURIComponent(`مرحباً ${o['اسم الزبون'] || ''}، بخصوص طلبك رقم ${orderId} من متجر شببلك.`);
+        const ship = Number(o['تكلفة التوصيل'] || 0);
+        const total = Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي'] || 0);
+        const waMsg = encodeURIComponent(
+          `مرحباً ${o['اسم الزبون'] || ''}، بخصوص طلبك رقم ${orderId} من متجر شببلك:\n` +
+          `• أجور التوصيل: ${ship.toLocaleString('ar-SY')} ل.س\n` +
+          `• الإجمالي النهائي مع التوصيل: ${total.toLocaleString('ar-SY')} ل.س\n` +
+          `يرجى التأكيد للبدء بالتجهيز.`
+        );
         const waLink = phone ? `https://wa.me/${phone}?text=${waMsg}` : '#';
         const receiptCell = o['رابط صورة الإيصال']
           ? `<a href="${o['رابط صورة الإيصال']}" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700;">عرض</a>`
@@ -207,7 +317,13 @@ function renderOrders() {
             <td>${o['طريقة الدفع'] || ''}</td>
             <td>${o['رقم عملية شام كاش'] || '—'}</td>
             <td>${receiptCell}</td>
-            <td>${Number(o['المبلغ الإجمالي'] || 0).toLocaleString('ar-SY')}</td>
+            <td style="min-width:130px;">
+              <div style="display:flex; gap:4px; align-items:center;">
+                <input type="number" id="ship-${orderId}" class="form-control" style="padding:4px 6px; font-size:0.78rem; width:80px;" value="${ship}" />
+                <button class="btn btn-blue" style="padding:4px 6px; font-size:0.72rem;" onclick="saveOrderShipping('${orderId}')">حفظ</button>
+              </div>
+            </td>
+            <td><strong>${total.toLocaleString('ar-SY')}</strong></td>
             <td>
               <select class="form-control" style="padding:4px 8px; font-size:0.78rem;" onchange="changeOrderStatus('${orderId}', this.value)">
                 ${statuses.map(s => `<option value="${s}" ${o['حالة الطلب'] === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -216,7 +332,23 @@ function renderOrders() {
             <td>${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.75rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : '—'}</td>
           </tr>`;
       }).join('')
-    : `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">لا توجد طلبات حالياً.</td></tr>`;
+    : `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">لا توجد طلبات حالياً.</td></tr>`;
+}
+
+async function saveOrderShipping(orderId) {
+  const creds = getAdminCreds();
+  const val = Number(document.getElementById(`ship-${orderId}`).value) || 0;
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'updateOrderShipping', orderId, shippingFee: val, token: creds.token })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`تم تحديث التوصيل للطلب ${orderId} والإجمالي: ${data.newTotal.toLocaleString('ar-SY')} ل.س`);
+      loadDashboardData();
+    } else showToast(data.message || 'تعذر التحديث');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
 async function changeOrderStatus(orderId, status) {
@@ -228,7 +360,7 @@ async function changeOrderStatus(orderId, status) {
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'updateOrderStatus', orderId, status, adminEmail: creds.email, adminPass: creds.pass })
+      body: JSON.stringify({ action: 'updateOrderStatus', orderId, status, token: creds.token })
     });
     const data = await res.json();
     if (data.success) { showToast(`تم تحديث حالة الطلب ${orderId}`); loadDashboardData(); }
@@ -251,7 +383,7 @@ async function promptAddCategory() {
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'addCategory', name: name.trim(), adminEmail: creds.email, adminPass: creds.pass })
+      body: JSON.stringify({ action: 'addCategory', name: name.trim(), token: creds.token })
     });
     const data = await res.json();
     if (data.success) { showToast('تمت إضافة التصنيف بنجاح'); loadDashboardData(); }
@@ -356,8 +488,7 @@ async function submitProductForm() {
       body: JSON.stringify({
         action: isEdit ? 'updateProduct' : 'addProduct',
         productId: adminState.editingProductId,
-        adminEmail: creds.email,
-        adminPass: creds.pass,
+        token: creds.token,
         name,
         brand: document.getElementById('pBrand').value.trim(),
         categoryId: document.getElementById('pCategory').value,
@@ -387,7 +518,7 @@ async function confirmDeleteProduct(productId, name) {
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'deleteProduct', productId, adminEmail: creds.email, adminPass: creds.pass })
+      body: JSON.stringify({ action: 'deleteProduct', productId, token: creds.token })
     });
     const data = await res.json();
     if (data.success) { showToast('تم حذف المنتج بنجاح'); loadDashboardData(); }
@@ -397,11 +528,12 @@ async function confirmDeleteProduct(productId, name) {
 
 // ================= الصيانة =================
 async function lookupCustomerForRepair() {
+  const creds = getAdminCreds();
   const phone = document.getElementById('rPhone').value.trim();
   const note = document.getElementById('rCustomerMatch');
   if (!phone) return;
   try {
-    const res = await fetch(`${API_URL}?action=findCustomerByPhone&phone=${encodeURIComponent(phone)}`);
+    const res = await fetch(`${API_URL}?action=findCustomerByPhone&phone=${encodeURIComponent(phone)}&token=${encodeURIComponent(creds.token)}`);
     const data = await res.json();
     if (data.success && data.customer) {
       adminState.linkedCustomerId = data.customer['معرف الزبون (Customer_ID)'];
@@ -423,8 +555,7 @@ async function submitNewRepair() {
       method: 'POST',
       body: JSON.stringify({
         action: 'addRepairTicket',
-        adminEmail: creds.email,
-        adminPass: creds.pass,
+        token: creds.token,
         customerId: adminState.linkedCustomerId,
         customerName: document.getElementById('rCustomerName').value.trim(),
         whatsapp: document.getElementById('rPhone').value.trim(),
@@ -468,7 +599,7 @@ async function changeRepairStatus(code, status) {
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'updateRepairStatus', code, status, adminEmail: creds.email, adminPass: creds.pass })
+      body: JSON.stringify({ action: 'updateRepairStatus', code, status, token: creds.token })
     });
     const data = await res.json();
     if (data.success) { showToast(status === 'جاهز للاستلام' ? 'تم التحديث وإرسال إشعار للزبون' : 'تم تحديث الحالة'); loadDashboardData(); }
@@ -483,7 +614,7 @@ async function saveExchangeRate() {
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'updateExchangeRate', rate, adminEmail: creds.email, adminPass: creds.pass })
+      body: JSON.stringify({ action: 'updateExchangeRate', rate, token: creds.token })
     });
     const data = await res.json();
     if (data.success) showToast(`تم تحديث سعر الصرف إلى ${rate}`);
