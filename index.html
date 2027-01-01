@@ -38,6 +38,9 @@
         <input type="search" id="homeSearchInput" class="form-control" placeholder="ابحث عن موبايل، لابتوب، شاحن، ماركة..." />
       </div>
 
+      <!-- شريط الإعلانات الذكي (يختفي إن كان فارغاً، وإذا إعلانان يظهران جنب بعض بنفس الارتفاع الصغير) -->
+      <div id="homeAdsBanner" class="hidden" style="display:grid; gap:8px; margin-bottom:10px;"></div>
+
       <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:12px;">
         <button class="btn btn-outline" onclick="filterAndShowCategory('ALL')">الكل</button>
         <button class="btn btn-outline" onclick="filterAndShowCategory('موبايل')">موبايلات</button>
