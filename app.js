@@ -14,7 +14,6 @@ const state = {
 
 const { API_URL, STORAGE_KEYS, IMAGE_COMPRESS } = window.STORE_CONFIG;
 
-// ================= تهيئة التطبيق =================
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   loadLocalState();
@@ -65,7 +64,16 @@ function bindEvents() {
   });
 }
 
-// ================= جلب بيانات المتجر =================
+// تحويل روابط Google Drive القديمة إلى thumbnail لتعمل مباشرة في المتصفح
+function fixDriveImageUrl(url) {
+  if (!url) return './logo.jpg';
+  const match = String(url).match(/id=([a-zA-Z0-9_-]+)/);
+  if (match && match[1]) {
+    return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1000`;
+  }
+  return url;
+}
+
 async function fetchStoreData() {
   try {
     const res = await fetch(`${API_URL}?action=getStoreData`);
@@ -83,7 +91,7 @@ async function fetchStoreData() {
       }
       if (data.settings.shamCashQrUrl) {
         const qrImg = document.getElementById('shamCashQrImg');
-        qrImg.src = data.settings.shamCashQrUrl;
+        qrImg.src = fixDriveImageUrl(data.settings.shamCashQrUrl);
         qrImg.classList.remove('hidden');
       }
       if (data.settings['عنوان المحل']) {
@@ -112,7 +120,6 @@ async function fetchStoreData() {
   }
 }
 
-// ================= العرض والفلترة =================
 function formatSYP(usd) {
   const syp = Math.round(Number(usd || 0) * (Number(state.settings.exchangeRate) || 1));
   return `${syp.toLocaleString('ar-SY')} ل.س`;
@@ -172,7 +179,7 @@ function renderProducts(query, containerId, onlyOffers, catId = 'ALL') {
     const offerUSD = Number(p['سعر العرض (دولار)']) || 0;
     const finalUSD = offerUSD > 0 && offerUSD < baseUSD ? offerUSD : baseUSD;
     const isUsed = String(p['الحالة'] || '').includes('مستعمل');
-    const imgUrl = p['رابط الصورة'] || './logo.jpg';
+    const imgUrl = fixDriveImageUrl(p['رابط الصورة']);
 
     let badge = '';
     if (offerUSD > 0 && offerUSD < baseUSD) badge = `<span class="badge badge-offer">عرض</span>`;
@@ -183,7 +190,7 @@ function renderProducts(query, containerId, onlyOffers, catId = 'ALL') {
       <div class="product-card">
         <div class="product-img-box">
           ${badge}
-          <img src="${imgUrl}" alt="${p['اسم الموديل']}" loading="lazy" />
+          <img src="${imgUrl}" alt="${p['اسم الموديل']}" loading="lazy" onerror="this.src='./logo.jpg'" />
         </div>
         <div class="product-info">
           <div class="product-title">${p['اسم الموديل'] || ''}</div>
@@ -199,7 +206,6 @@ function renderProducts(query, containerId, onlyOffers, catId = 'ALL') {
   }).join('');
 }
 
-// ================= السلة وإتمام الطلب =================
 function addToCart(productId, priceUSD) {
   const p = state.products.find(x => String(x['رقم المنتج']) === String(productId));
   if (!p) return;
@@ -282,11 +288,10 @@ function toggleShamCashFields() {
 }
 
 function updateCheckoutTotal() {
-  const region = document.getElementById('coRegion').value;
   const totalUSD = state.cart.reduce((s, i) => s + i.salePriceUSD * i.qty, 0);
   const itemsSYP = Math.round(totalUSD * (Number(state.settings.exchangeRate) || 1));
-  const ship = region === 'داخل حلب' ? (Number(state.settings.aleppoDeliveryFee) || 0) : 0;
-  document.getElementById('coSummaryLine').textContent = `الإجمالي مع التوصيل: ${(itemsSYP + ship).toLocaleString('ar-SY')} ل.س`;
+  document.getElementById('coSummaryLine').textContent =
+    `سعر المنتجات: ${itemsSYP.toLocaleString('ar-SY')} ل.س (+ أجور التوصيل تُحدّد حسب الموقع وتُؤكّد عبر واتساب)`;
 }
 
 async function compressImageToWebP(file) {
@@ -344,7 +349,7 @@ async function submitOrder() {
         paymentMethod,
         shamCashRef: document.getElementById('coShamRef').value.trim(),
         receiptBase64,
-        shippingFee: region === 'داخل حلب' ? (Number(state.settings.aleppoDeliveryFee) || 0) : 0,
+        shippingFee: 0, // يُحدّد لاحقاً من لوحة التحكم حسب الموقع
         notes: document.getElementById('coNotes').value.trim(),
         items: state.cart
       })
@@ -354,7 +359,7 @@ async function submitOrder() {
       state.cart = [];
       saveCart();
       closeModal('checkoutModal');
-      showToast(`تم إرسال طلبك بنجاح! رقم الطلب: ${data.orderId}`);
+      showToast(`تم إرسال طلبك! رقم الطلب: ${data.orderId} (سيتم تأكيد التوصيل على واتساب)`);
       loadCustomerHistory();
     } else {
       showToast('حدث خطأ أثناء إرسال الطلب');
@@ -367,7 +372,6 @@ async function submitOrder() {
   }
 }
 
-// ================= تتبع الصيانة =================
 async function trackRepairTicket() {
   const code = document.getElementById('repairCodeInput').value.trim();
   const phoneLast4 = document.getElementById('repairPhoneLast4Input').value.trim();
@@ -400,7 +404,6 @@ async function trackRepairTicket() {
   }
 }
 
-// ================= حساب الزبون =================
 async function saveCustomerAuth() {
   const name = document.getElementById('authName').value.trim();
   const email = document.getElementById('authEmail').value.trim();
@@ -467,7 +470,6 @@ async function loadCustomerHistory() {
   } catch (e) {}
 }
 
-// ================= تحديد الموقع GPS =================
 function fillLocationFromGPS(inputId) {
   if (!navigator.geolocation) {
     showToast('متصفحك لا يدعم تحديد الموقع التلقائي');
@@ -487,7 +489,6 @@ function fillLocationFromGPS(inputId) {
   );
 }
 
-// ================= أدوات التنقل والنوافذ =================
 function switchTab(tabName) {
   document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
   document.getElementById(`tab-${tabName}`).classList.remove('hidden');
