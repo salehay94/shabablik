@@ -12,10 +12,10 @@
   <style>
     body { padding-bottom: 40px; }
     .admin-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .kpi-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; box-shadow: var(--shadow-sm); }
     .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; }
-    .kpi-val { font-size: 1.15rem; font-weight: 800; margin-top: 6px; color: var(--blue); }
+    .kpi-val { font-size: 1.05rem; font-weight: 800; margin-top: 6px; color: var(--blue); line-height: 1.4; }
     .kpi-card.gold .kpi-val { color: var(--gold); }
     .kpi-card.green .kpi-val { color: var(--success); }
     .kpi-card.red .kpi-val { color: var(--danger); }
@@ -72,21 +72,26 @@
 
     <!-- 1. المحاسبة -->
     <section id="atab-accounting" class="admin-section">
-      <!-- صندوق تسجيل بيع مباشر من المحل -->
+      <!-- صندوق تسجيل بيع مباشر من المحل (بالسوري مع تحويل تلقائي للدولار) -->
       <div class="card" style="margin-bottom: 14px; border-right: 4px solid var(--gold);">
         <h3 style="font-size:1rem; margin-bottom:10px;">⚡ تسجيل بيع مباشر (من المحل)</h3>
         <div class="two-col">
           <div class="form-group">
-            <label class="form-label">اختر المنتج من المخزون</label>
+            <label class="form-label">اختر المنتج من المخزون أو خدمة حرة</label>
             <select id="posVariantSelect" class="form-control" onchange="onPosVariantChange()"></select>
+          </div>
+          <div class="form-group hidden" id="posCustomNameGroup">
+            <label class="form-label">اسم الخدمة / المنتج الحر</label>
+            <input type="text" id="posCustomName" class="form-control" placeholder="مثال: تنزيل لعبة، فورمات، تركيب برنامج..." />
           </div>
           <div class="form-group">
             <label class="form-label">الكمية المباعة</label>
-            <input type="number" id="posQty" class="form-control" min="1" value="1" />
+            <input type="number" id="posQty" class="form-control" min="1" value="1" oninput="updatePosPreview()" />
           </div>
           <div class="form-group">
-            <label class="form-label">سعر البيع للقطعة ($)</label>
-            <input type="number" id="posPriceUSD" class="form-control" step="0.01" />
+            <label class="form-label">سعر البيع للقطعة (ل.س)</label>
+            <input type="number" id="posPriceSYP" class="form-control" step="100" placeholder="أدخل السعر بالسوري" oninput="updatePosPreview()" />
+            <small id="posUsdPreview" style="color:var(--blue); font-weight:700;">≈ 0.00 $</small>
           </div>
           <div class="form-group">
             <label class="form-label">اسم الزبون (اختياري)</label>
@@ -100,7 +105,44 @@
             </select>
           </div>
         </div>
-        <button class="btn btn-gold" id="posSubmitBtn" onclick="submitDirectSale()">تسجيل البيع وخصم من المخزون</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-gold" id="posSubmitBtn" onclick="submitDirectSale()">تسجيل البيع وخصم من المخزون</button>
+          <button type="button" class="btn btn-outline" onclick="toggleSection('debtCardBox')">+ إضافة فاتورة دين</button>
+        </div>
+      </div>
+
+      <!-- صندوق إضافة فاتورة دين (مخفي افتراضياً) -->
+      <div id="debtCardBox" class="card hidden" style="margin-bottom: 14px; border-right: 4px solid var(--danger);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="font-size:1rem; margin:0;">💳 إضافة فاتورة دين (لنا عند زبون / علينا لمورد)</h3>
+          <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="toggleSection('debtCardBox')">إغلاق</button>
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label class="form-label">نوع الدين</label>
+            <select id="debtType" class="form-control">
+              <option value="علينا لمورد">علينا لمورد (بضاعة بالدين)</option>
+              <option value="لنا عند زبون">لنا عند زبون</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">اسم المورد / الزبون</label>
+            <input type="text" id="debtParty" class="form-control" placeholder="الاسم" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">البيان / التفاصيل</label>
+            <input type="text" id="debtDesc" class="form-control" placeholder="مثال: فاتورة شواحن" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">إجمالي الفاتورة (ل.س)</label>
+            <input type="number" id="debtAmount" class="form-control" value="0" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">المدفوع حالياً (ل.س)</label>
+            <input type="number" id="debtPaid" class="form-control" value="0" />
+          </div>
+        </div>
+        <button class="btn btn-blue" onclick="submitNewDebt()">تسجيل فاتورة الدين</button>
       </div>
 
       <div class="card" style="margin-bottom: 14px;">
@@ -116,24 +158,35 @@
           <button class="btn btn-blue" onclick="renderAccounting()">تطبيق الفلتر</button>
           <button class="btn btn-gold" onclick="setTodayFilter()">اليوم</button>
           <button class="btn btn-outline" onclick="clearDateFilter()">الكل</button>
+          <button class="btn btn-outline" style="color:var(--success); border-color:var(--success);" onclick="exportAccountingCSV()">📥 تصدير إكسل (CSV)</button>
         </div>
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-title">إجمالي المبيعات (ل.س)</div><div class="kpi-val" id="kpiSales">0</div></div>
-        <div class="kpi-card green"><div class="kpi-title">صافي ربح المبيعات (ل.س)</div><div class="kpi-val" id="kpiSalesProfit">0</div></div>
-        <div class="kpi-card gold"><div class="kpi-title">إيرادات الصيانة (ل.س)</div><div class="kpi-val" id="kpiRepairRev">0</div></div>
+        <div class="kpi-card"><div class="kpi-title">إجمالي المبيعات</div><div class="kpi-val" id="kpiSales">0</div></div>
+        <div class="kpi-card green"><div class="kpi-title">صافي ربح المبيعات</div><div class="kpi-val" id="kpiSalesProfit">0</div></div>
+        <div class="kpi-card gold"><div class="kpi-title">إيرادات الصيانة</div><div class="kpi-val" id="kpiRepairRev">0</div></div>
+        <div class="kpi-card"><div class="kpi-title">رأس المال (قيمة المخزون)</div><div class="kpi-val" id="kpiCapital">0</div></div>
         <div class="kpi-card red"><div class="kpi-title">المصاريف (ل.س)</div><div class="kpi-val" id="kpiExpenses">0</div></div>
-        <div class="kpi-card"><div class="kpi-title">المشتريات / البضاعة</div><div class="kpi-val" id="kpiPurchases">0</div></div>
-        <div class="kpi-card red"><div class="kpi-title">ديون علينا / لنا</div><div class="kpi-val" id="kpiDebts" style="font-size:0.95rem;">—</div></div>
+        <div class="kpi-card red"><div class="kpi-title">ديون علينا / لنا</div><div class="kpi-val" id="kpiDebts" style="font-size:0.9rem;">—</div></div>
       </div>
 
       <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:10px;">ملخص الفواتير ضمن الفترة</h3>
+        <h3 style="font-size:1rem; margin-bottom:10px;">ملخص الفواتير المفصّل ضمن الفترة</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>رقم الطلب</th><th>التاريخ</th><th>الزبون</th><th>المصدر</th><th>الإجمالي (ل.س)</th><th>سعر الصرف وقت البيع</th><th>الحالة</th></tr>
+              <tr>
+                <th>رقم الطلب</th>
+                <th>التاريخ</th>
+                <th>نوع القطعة / الأصناف</th>
+                <th>الزبون والمصدر</th>
+                <th>الإجمالي (ل.س)</th>
+                <th>الإجمالي ($)</th>
+                <th>الربح (ل.س / $)</th>
+                <th>الصرف</th>
+                <th>الحالة</th>
+              </tr>
             </thead>
             <tbody id="accOrdersBody"></tbody>
           </table>
@@ -168,9 +221,17 @@
 
     <!-- 3. المنتجات والمخزون -->
     <section id="atab-products" class="admin-section hidden">
-      <!-- صندوق إضافة دفعة شراء جديدة (متوسط التكلفة) -->
-      <div class="card" style="margin-bottom: 14px; border-right: 4px solid var(--blue);">
-        <h3 style="font-size:1rem; margin-bottom:10px;">📥 إضافة دفعة / شراء كمية إضافية (متوسط التكلفة التلقائي)</h3>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button type="button" class="btn btn-blue" onclick="toggleSection('purchaseCardBox')">📥 + إضافة دفعة / شراء كمية إضافية</button>
+        <button type="button" class="btn btn-outline" onclick="promptAddCategory()">+ إضافة تصنيف جديد</button>
+      </div>
+
+      <!-- صندوق إضافة دفعة شراء جديدة (مخفي افتراضياً) -->
+      <div id="purchaseCardBox" class="card hidden" style="margin-bottom: 14px; border-right: 4px solid var(--blue);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="font-size:1rem; margin:0;">📥 إضافة دفعة / شراء كمية إضافية (متوسط التكلفة التلقائي)</h3>
+          <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="toggleSection('purchaseCardBox')">إغلاق</button>
+        </div>
         <div class="two-col">
           <div class="form-group">
             <label class="form-label">اختر المنتج الموجود</label>
@@ -197,10 +258,7 @@
       </div>
 
       <div class="card" style="margin-bottom: 14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-          <h3 style="font-size:1rem; margin:0;" id="productFormTitle">إضافة منتج جديد (مع ضغط تلقائي للصورة WebP)</h3>
-          <button type="button" class="btn btn-outline" style="padding:6px 10px; font-size:0.78rem;" onclick="promptAddCategory()">+ إضافة تصنيف جديد</button>
-        </div>
+        <h3 style="font-size:1rem; margin:0 0 12px 0;" id="productFormTitle">إضافة منتج جديد (مع ضغط تلقائي للصورة WebP)</h3>
 
         <div class="two-col">
           <div class="form-group"><label class="form-label">اسم الموديل / المنتج</label><input type="text" id="pName" class="form-control" placeholder="مثال: Redmi Note 13 أو شاحن 45W" /></div>
