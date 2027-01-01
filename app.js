@@ -56,21 +56,30 @@ function loadLocalState() {
 }
 
 function bindEvents() {
-  document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
-  document.getElementById('aboutBtn').addEventListener('click', () => openModal('aboutModal'));
+  const themeBtn = document.getElementById('themeToggleBtn');
+  if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
 
-  document.getElementById('headerAuthBtn').addEventListener('click', () => {
-    if (state.customer) {
-      switchTab('account');
-      loadCustomerHistory();
-    } else {
-      openModal('authModal');
-    }
-  });
+  const aboutBtn = document.getElementById('aboutBtn');
+  if (aboutBtn) aboutBtn.addEventListener('click', () => openModal('aboutModal'));
 
-  document.getElementById('homeSearchInput').addEventListener('input', (e) => {
-    renderProducts(e.target.value.trim(), 'homeProductsGrid', false);
-  });
+  const headerAuthBtn = document.getElementById('headerAuthBtn');
+  if (headerAuthBtn) {
+    headerAuthBtn.addEventListener('click', () => {
+      if (state.customer) {
+        switchTab('account');
+        loadCustomerHistory();
+      } else {
+        openModal('authModal');
+      }
+    });
+  }
+
+  const searchInput = document.getElementById('homeSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      renderProducts(e.target.value.trim(), 'homeProductsGrid', false);
+    });
+  }
 }
 
 function fixDriveImageUrl(url) {
@@ -131,6 +140,7 @@ function getProductVariant(productId) {
 
 function renderCategoriesChips() {
   const wrap = document.getElementById('categoriesChips');
+  if (!wrap) return;
   let html = `<button class="btn ${state.activeCategory === 'ALL' ? 'btn-blue' : 'btn-outline'}" onclick="selectCategory('ALL')">الكل</button>`;
   state.categories.forEach(c => {
     html += `<button class="btn ${state.activeCategory === c['رقم التصنيف'] ? 'btn-blue' : 'btn-outline'}" onclick="selectCategory('${c['رقم التصنيف']}')">${c['اسم التصنيف']}</button>`;
@@ -224,6 +234,7 @@ function saveCart() {
 function updateCartBadge() {
   const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
   const badge = document.getElementById('cartBadge');
+  if (!badge) return;
   badge.textContent = totalQty;
   badge.classList.toggle('hidden', totalQty === 0);
 }
@@ -231,6 +242,7 @@ function updateCartBadge() {
 function renderCart() {
   const list = document.getElementById('cartItemsList');
   const summary = document.getElementById('cartSummaryBox');
+  if (!list || !summary) return;
   if (state.cart.length === 0) {
     list.innerHTML = `<p style="font-size:0.84rem; color:var(--text-muted);">السلة فارغة حالياً.</p>`;
     summary.classList.add('hidden');
@@ -342,7 +354,6 @@ async function submitOrder() {
   finally { btn.disabled = false; btn.textContent = 'تأكيد الطلب'; }
 }
 
-// توليد بطاقة جهاز صيانة واحدة (تُستخدم للبحث ولقسم أجهزتي)
 function buildRepairCardHtml(t, isLoggedIn) {
   const status = String(t['حالة الصيانة الحالية'] || '');
   const code = String(t['كود المتابعة'] || '');
@@ -483,6 +494,7 @@ function logoutCustomer() {
 function renderAccountProfile(stats = null) {
   const box = document.getElementById('accountProfileBox');
   const btn = document.getElementById('headerAuthBtn');
+  if (!btn || !box) return;
   if (!state.customer) {
     btn.textContent = 'دخول';
     box.innerHTML = `<button class="btn btn-blue" style="width:100%;" onclick="openModal('authModal')">تسجيل الدخول / إنشاء حساب</button>`;
@@ -572,7 +584,8 @@ function fillLocationFromGPS(inputId) {
 
 function switchTab(tabName) {
   document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
-  document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+  const target = document.getElementById(`tab-${tabName}`);
+  if (target) target.classList.remove('hidden');
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   if (tabName === 'account' || tabName === 'repair') {
     if (tabName === 'account') renderCart();
@@ -581,11 +594,19 @@ function switchTab(tabName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('open');
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('open');
+}
 
 function showToast(msg) {
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = msg;
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 2800);
