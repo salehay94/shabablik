@@ -144,7 +144,7 @@
     <!-- 2. الطلبات وشام كاش والتوصيل -->
     <section id="atab-orders" class="admin-section hidden">
       <div class="card">
-        <h3 style="font-size:1rem; margin-bottom:10px;">الطلبات الواردة (تحديد التوصيل / تأكيد / رفض وإرجاع المخزون)</h3>
+        <h3 style="font-size:1rem; margin-bottom:10px;">الطلبات الواردة (تحديد التوصيل / تأكيد / رفض وحذف)</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -157,7 +157,7 @@
                 <th>التوصيل (ل.س)</th>
                 <th>الإجمالي (ل.س)</th>
                 <th>الحالة / إجراء</th>
-                <th>تواصل</th>
+                <th>تواصل / حذف</th>
               </tr>
             </thead>
             <tbody id="adminOrdersBody"></tbody>
@@ -263,6 +263,7 @@
           <div class="form-group"><label class="form-label">الموديل</label><input type="text" id="rModel" class="form-control" /></div>
           <div class="form-group"><label class="form-label">العطل المبلغ عنه</label><input type="text" id="rIssue" class="form-control" /></div>
           <div class="form-group"><label class="form-label">حالة الاستلام والمرفقات</label><input type="text" id="rCondition" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">السعر / الكلفة ($) - اختياري</label><input type="number" id="rPriceUSD" class="form-control" step="0.01" placeholder="0" /></div>
         </div>
         <button class="btn btn-blue" onclick="submitNewRepair()">تسجيل استلام الصيانة وتوليد كود</button>
       </div>
@@ -272,7 +273,7 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>الكود</th><th>الزبون</th><th>الجهاز</th><th>العطل</th><th>الكلفة ($)</th><th>الحالة / تحديث</th><th>إشعار واتساب</th></tr>
+              <tr><th>الكود</th><th>الزبون</th><th>الجهاز</th><th>العطل</th><th>السعر / الكلفة ($)</th><th>الحالة / تحديث</th><th>واتساب / حذف</th></tr>
             </thead>
             <tbody id="adminRepairsBody"></tbody>
           </table>
