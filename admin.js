@@ -571,7 +571,14 @@ async function submitNewRepair() {
 }
 
 function renderRepairs() {
-  const statuses = ['تم الاستلام - قيد الفحص', 'بانتظار موافقة الزبون على الكلفة', 'قيد الصيانة', 'جاهز للاستلام', 'تم التسليم'];
+  const statuses = [
+    'تم الاستلام - قيد الفحص',
+    'بانتظار موافقة الزبون على الكلفة',
+    'قيد الصيانة',
+    'جاهز للاستلام',
+    'تم التسليم',
+    'مرفوض من الزبون - بانتظار الاستلام'
+  ];
   document.getElementById('adminRepairsBody').innerHTML = adminState.repairs.slice().reverse().map(r => {
     const code = r['كود المتابعة'];
     const phone = String(r['رقم الواتساب'] || '').replace(/\D/g, '');
