@@ -137,8 +137,9 @@ async function loadDashboardData() {
     renderOrders();
     renderProducts();
     renderRepairs();
-  } catch (err) {
-    showToast('خطأ في الاتصال بالخادم');
+ } catch (err) {
+    console.error('Dashboard error:', err);
+    showToast('الخطأ: ' + err.message);
   }
 }
 
