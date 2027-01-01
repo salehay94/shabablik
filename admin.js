@@ -105,7 +105,7 @@ function applyRoleVisibility(role) {
   document.querySelector('[data-atab="products"]').classList.toggle('hidden', isTechOnly);
 
   if (isTechOnly) switchAdminTab('repair');
-  else if (!isManager) switchAdminTab('orders');
+  else if (!isManager) switchAdminTab('products');
 }
 
 function switchAdminTab(tab) {
@@ -131,19 +131,22 @@ async function loadDashboardData() {
     }
     Object.assign(adminState, data);
     document.getElementById('sExchangeRate').value = data.settings['سعر الصرف الحالي'] || 1;
+    if (document.getElementById('ad1Text')) document.getElementById('ad1Text').value = data.settings['نص الإعلان 1'] || '';
+    if (document.getElementById('ad1Url')) document.getElementById('ad1Url').value = data.settings['رابط الإعلان 1'] || '';
+    if (document.getElementById('ad2Text')) document.getElementById('ad2Text').value = data.settings['نص الإعلان 2'] || '';
+    if (document.getElementById('ad2Url')) document.getElementById('ad2Url').value = data.settings['رابط الإعلان 2'] || '';
     renderCategoriesDropdown();
     renderProductSelects();
     renderAccounting();
     renderOrders();
     renderProducts();
     renderRepairs();
- } catch (err) {
+  } catch (err) {
     console.error('Dashboard error:', err);
     showToast('الخطأ: ' + err.message);
   }
 }
 
-// تعبئة القوائم المنسدلة للبيع المباشر وإضافة دفعة الشراء
 function renderProductSelects() {
   const posSel = document.getElementById('posVariantSelect');
   const purSel = document.getElementById('purVariantSelect');
@@ -184,7 +187,6 @@ function updatePosPreview() {
   if (el) el.textContent = `للقطعة: ${unitUSD.toFixed(2)}$ | الإجمالي: ${(syp * qty).toLocaleString('ar-SY')} ل.س (${totalUSD.toFixed(2)}$)`;
 }
 
-// تسجيل بيع مباشر (الإدخال بالسوري ← يتحول للدولار تلقائياً)
 async function submitDirectSale() {
   const creds = getAdminCreds();
   const sel = document.getElementById('posVariantSelect');
@@ -235,7 +237,6 @@ async function submitDirectSale() {
   finally { btn.disabled = false; btn.textContent = 'تسجيل البيع وخصم من المخزون'; }
 }
 
-// إضافة فاتورة دين
 async function submitNewDebt() {
   const creds = getAdminCreds();
   const partyName = document.getElementById('debtParty').value.trim();
@@ -267,7 +268,6 @@ async function submitNewDebt() {
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-// إضافة دفعة شراء جديدة وحساب متوسط التكلفة
 async function submitStockPurchase() {
   const creds = getAdminCreds();
   const variantId = document.getElementById('purVariantSelect').value;
@@ -339,7 +339,6 @@ function renderAccounting() {
   const repairs = adminState.repairs.filter(r => inDateRange(r['تاريخ التسليم'] || r['تاريخ الاستلام'], fromStr, toStr));
   const expenses = adminState.expenses.filter(e => inDateRange(e['التاريخ'], fromStr, toStr));
 
-  // المبيعات والربح (سوري + دولار)
   const totalSalesSYP = orders.reduce((s, o) => s + (Number(o['المبلغ الإجمالي (ليرة سورية)'] || o['المبلغ الإجمالي']) || 0), 0);
   const totalSalesUSD = orders.reduce((s, o) => s + (Number(o['المبلغ الإجمالي (دولار)']) || ((Number(o['المبلغ الإجمالي (ليرة سورية)'] || 0)) / (Number(o['سعر الصرف وقت البيع']) || rate))), 0);
 
@@ -352,7 +351,6 @@ function renderAccounting() {
   const totalRepairSYP = repairs.reduce((s, r) => s + (Number(r['السعر النهائي (ليرة سورية)']) || 0), 0);
   const totalExpensesSYP = expenses.reduce((s, e) => s + (Number(e['المبلغ']) || 0), 0);
 
-  // رأس المال = مجموع (تكلفة القطعة بالدولار × الكمية المتوفرة بالمخزون)
   const capitalUSD = adminState.variants.reduce((s, v) => s + ((Number(v['سعر التكلفة (دولار)']) || 0) * (Number(v['الكمية بالمخزون']) || 0)), 0);
   const capitalSYP = Math.round(capitalUSD * rate);
 
@@ -370,7 +368,6 @@ function renderAccounting() {
   document.getElementById('kpiExpenses').textContent = Math.round(totalExpensesSYP).toLocaleString('ar-SY');
   document.getElementById('kpiDebts').textContent = `علينا: ${debtsOnUs.toLocaleString('ar-SY')} | لنا: ${debtsForUs.toLocaleString('ar-SY')}`;
 
-  // ملخص الفواتير المفصّل مع نوع القطعة والكمية والربح بالسوري والدولار
   document.getElementById('accOrdersBody').innerHTML = orders.length
     ? orders.slice().reverse().map(o => {
         const oid = String(o['رقم الفاتورة / الطلب']);
@@ -401,7 +398,6 @@ function renderAccounting() {
     : `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">لا توجد فواتير ضمن هذه الفترة.</td></tr>`;
 }
 
-// تصدير الفواتير المفلترة إلى Excel (CSV UTF-8)
 function exportAccountingCSV() {
   const rate = getRate();
   const fromStr = document.getElementById('accFromDate').value;
@@ -448,6 +444,7 @@ function exportAccountingCSV() {
 
 // ================= الطلبات والتوصيل والحذف =================
 function renderOrders() {
+  const isManager = (getAdminCreds()?.role || '') === 'مدير';
   const statuses = ['بانتظار التأكيد', 'مؤكد - قيد التجهيز', 'تم التسليم', 'مرفوض - ملغي'];
   const body = document.getElementById('adminOrdersBody');
   body.innerHTML = adminState.orders.length
@@ -474,20 +471,26 @@ function renderOrders() {
             <td>${o['رقم عملية شام كاش'] || '—'}</td>
             <td>${receiptCell}</td>
             <td style="min-width:130px;">
-              <div style="display:flex; gap:4px; align-items:center;">
-                <input type="number" id="ship-${orderId}" class="form-control" style="padding:4px 6px; font-size:0.78rem; width:80px;" value="${ship}" />
-                <button class="btn btn-blue" style="padding:4px 6px; font-size:0.72rem;" onclick="saveOrderShipping('${orderId}')">حفظ</button>
-              </div>
+              ${isManager
+                ? `<div style="display:flex; gap:4px; align-items:center;">
+                     <input type="number" id="ship-${orderId}" class="form-control" style="padding:4px 6px; font-size:0.78rem; width:80px;" value="${ship}" />
+                     <button class="btn btn-blue" style="padding:4px 6px; font-size:0.72rem;" onclick="saveOrderShipping('${orderId}')">حفظ</button>
+                   </div>`
+                : `${ship.toLocaleString('ar-SY')}`
+              }
             </td>
             <td><strong>${total.toLocaleString('ar-SY')}</strong></td>
             <td>
-              <select class="form-control" style="padding:4px 8px; font-size:0.78rem;" onchange="changeOrderStatus('${orderId}', this.value)">
-                ${statuses.map(s => `<option value="${s}" ${o['حالة الطلب'] === s ? 'selected' : ''}>${s}</option>`).join('')}
-              </select>
+              ${isManager
+                ? `<select class="form-control" style="padding:4px 8px; font-size:0.78rem;" onchange="changeOrderStatus('${orderId}', this.value)">
+                     ${statuses.map(s => `<option value="${s}" ${o['حالة الطلب'] === s ? 'selected' : ''}>${s}</option>`).join('')}
+                   </select>`
+                : `${o['حالة الطلب'] || ''}`
+              }
             </td>
             <td style="display:flex; gap:4px;">
               ${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.72rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : ''}
-              <button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger);" onclick="deleteOrder('${orderId}')">حذف</button>
+              ${isManager ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger);" onclick="deleteOrder('${orderId}')">حذف</button>` : ''}
             </td>
           </tr>`;
       }).join('')
@@ -564,6 +567,7 @@ async function promptAddCategory() {
 }
 
 function renderProducts() {
+  const isManager = (getAdminCreds()?.role || '') === 'مدير';
   document.getElementById('adminProductsBody').innerHTML = adminState.products.map(p => {
     const id = p['رقم المنتج'];
     const v = adminState.variants.find(x => String(x['رقم المنتج']) === String(id));
@@ -576,8 +580,8 @@ function renderProducts() {
         <td>${v ? v['الكمية بالمخزون'] : 0}</td>
         <td>${p['قسم العرض / ضمن العروض؟'] || 'لا'}</td>
         <td style="display:flex; gap:6px;">
-          <button class="btn btn-blue" style="padding:4px 8px; font-size:0.75rem;" onclick="startEditProduct('${id}')">تعديل</button>
-          <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:var(--danger); border-color:var(--danger);" onclick="confirmDeleteProduct('${id}', '${(p['اسم الموديل'] || '').replace(/'/g, '')}')">حذف</button>
+          ${isManager ? `<button class="btn btn-blue" style="padding:4px 8px; font-size:0.75rem;" onclick="startEditProduct('${id}')">تعديل</button>` : '—'}
+          ${isManager ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:var(--danger); border-color:var(--danger);" onclick="confirmDeleteProduct('${id}', '${(p['اسم الموديل'] || '').replace(/'/g, '')}')">حذف</button>` : ''}
         </td>
       </tr>`;
   }).join('');
@@ -699,7 +703,7 @@ async function confirmDeleteProduct(productId, name) {
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-// ================= الصيانة (تسعير + تعديل + حذف + رفض من المحل) =================
+// ================= الصيانة =================
 async function lookupCustomerForRepair() {
   const creds = getAdminCreds();
   const phone = document.getElementById('rPhone').value.trim();
@@ -754,6 +758,7 @@ async function submitNewRepair() {
 }
 
 function renderRepairs() {
+  const isManager = (getAdminCreds()?.role || '') === 'مدير';
   const statuses = [
     'تم الاستلام - قيد الفحص',
     'بانتظار موافقة الزبون على الكلفة',
@@ -788,7 +793,7 @@ function renderRepairs() {
         </td>
         <td style="display:flex; gap:4px;">
           ${phone ? `<a class="btn btn-gold" style="padding:4px 8px; font-size:0.72rem;" href="${waLink}" target="_blank" rel="noopener">واتساب</a>` : ''}
-          <button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger);" onclick="deleteRepair('${code}')">حذف</button>
+          ${isManager ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:var(--danger); border-color:var(--danger);" onclick="deleteRepair('${code}')">حذف</button>` : ''}
         </td>
       </tr>`;
   }).join('');
@@ -834,7 +839,7 @@ async function deleteRepair(code) {
   } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
-// ================= الإعدادات =================
+// ================= الإعدادات وسعر الصرف والإعلانات =================
 async function saveExchangeRate() {
   const creds = getAdminCreds();
   const rate = Number(document.getElementById('sExchangeRate').value);
@@ -852,6 +857,26 @@ async function saveExchangeRate() {
       renderAccounting();
     } else showToast(data.message || 'غير مصرح لك');
   } catch (e) { showToast('تعذر تحديث سعر الصرف'); }
+}
+
+async function saveAdsSettings() {
+  const creds = getAdminCreds();
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'updateAds',
+        token: creds.token,
+        ad1Text: document.getElementById('ad1Text').value.trim(),
+        ad1Url: document.getElementById('ad1Url').value.trim(),
+        ad2Text: document.getElementById('ad2Text').value.trim(),
+        ad2Url: document.getElementById('ad2Url').value.trim()
+      })
+    });
+    const data = await res.json();
+    if (data.success) showToast('تم حفظ الإعلانات بنجاح');
+    else showToast(data.message || 'غير مصرح لك');
+  } catch (e) { showToast('خطأ في الاتصال بالخادم'); }
 }
 
 function showToast(msg) {
